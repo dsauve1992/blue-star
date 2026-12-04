@@ -2,6 +2,7 @@ import {
   GICS_INDUSTRY_GROUP_UNIVERSE,
   GICS_INDUSTRY_GROUP_UNIVERSE_ID,
 } from './gics-industry-group.universe';
+import { GICS_INDUSTRY_GROUPS } from '../../../stock-classification/stock-classification.module';
 
 describe('GICS_INDUSTRY_GROUP_UNIVERSE', () => {
   it('has the canonical id gics-industry-group', () => {
@@ -13,6 +14,12 @@ describe('GICS_INDUSTRY_GROUP_UNIVERSE', () => {
 
   it('contains exactly 25 GICS industry groups', () => {
     expect(GICS_INDUSTRY_GROUP_UNIVERSE.members).toHaveLength(25);
+  });
+
+  it('covers exactly the GICS industry groups', () => {
+    expect(
+      new Set(GICS_INDUSTRY_GROUP_UNIVERSE.members.map((m) => m.name)),
+    ).toEqual(new Set(GICS_INDUSTRY_GROUPS));
   });
 
   it('uses SPY as the benchmark', () => {

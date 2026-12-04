@@ -1,3 +1,5 @@
+import type { GicsIndustryGroup } from '../domain/value-objects/gics-industry-group';
+
 /**
  * Maps yfinance industryKey values (kebab-case strings exposed by yfinance's
  * Ticker.info["industryKey"]) to the 25 GICS industry-group names used by
@@ -7,7 +9,7 @@
  * `null` and the caller stores NULL — the favorable-quadrant filter then
  * excludes the stock until the map is extended.
  */
-export const INDUSTRY_KEY_TO_GROUP: Record<string, string> = {
+export const INDUSTRY_KEY_TO_GROUP: Record<string, GicsIndustryGroup> = {
   // ===== Energy (1010) =====
   'oil-gas-integrated': 'Energy',
   'oil-gas-e-p': 'Energy',
