@@ -23,6 +23,13 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v7
 
+      - name: Node version matches .tool-versions
+        run: |
+          want=$(awk '$1=="nodejs"{print $2}' .tool-versions)
+          froms=$(grep -H '^FROM node:' apps/*/Dockerfile || true)
+          bad=$(echo "$froms" | grep -v "FROM node:${want}-" || true)
+          [ -n "$froms" ] && [ -z "$bad" ] || { echo "::error::Dockerfile node missing or differs from .tool-versions ($want)"; echo "$bad"; exit 1; }
+
       - name: Setup dependencies
         uses: ./.github/actions/setup-deps
 
