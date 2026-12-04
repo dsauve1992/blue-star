@@ -80,7 +80,7 @@ npm run db:up --workspace=backend
 npm run dev
 ```
 
-`npm run dev` applies migrations to the local Postgres container, then runs the backend (http://localhost:3000, prefix `/api`) and the frontend (http://localhost:5173). `npm run dev:backend` and `npm run dev:frontend` start one app each and do not touch the database. Stop Postgres with `npm run db:down --workspace=backend`.
+`npm run dev` applies migrations to the local Postgres container, then runs the backend (http://localhost:3000, prefix `/api`) and the frontend (http://localhost:5173). `npm run dev:backend` and `npm run dev:frontend` start one app each and do not start Postgres; the backend applies migrations on boot. Stop Postgres with `npm run db:down --workspace=backend`.
 
 A fresh database has no data: the analyses are produced by the cron jobs, so most pages stay empty until they have run. Set `CRON_ENABLED=false` or `NOTIFICATIONS_ENABLED=false` to turn the scheduled jobs or push notifications off.
 

@@ -18,7 +18,7 @@ npm run build
 # Run all apps in dev mode (runs migrations, then backend + frontend; start Postgres first with npm run db:up --workspace=backend)
 npm run dev
 
-# Run backend only / frontend only (do NOT bring up Postgres or run migrations)
+# Run backend only / frontend only (neither starts Postgres; the backend runs migrations on boot)
 npm run dev:backend
 npm run dev:frontend
 
