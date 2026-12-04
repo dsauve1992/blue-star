@@ -35,8 +35,9 @@ interface NewClusterProposalCardProps {
   hitSymbols: string[];
 }
 
-const HEADER_CLASS =
-  "p-1.5 text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400";
+const LABEL_CLASS =
+  "text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400";
+const HEADER_CLASS = `p-1.5 ${LABEL_CLASS}`;
 
 function MembersTable({
   members,
@@ -46,42 +47,68 @@ function MembersTable({
   tierBySymbol: Map<string, Tier | null>;
 }) {
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-sm text-slate-900 dark:text-slate-100">
-        <thead>
-          <tr>
-            <th className={`${HEADER_CLASS} text-left`}>Ticker</th>
-            <th className={`${HEADER_CLASS} text-left`}>Tier</th>
-            <th className={`${HEADER_CLASS} text-left`}>Reason</th>
-            <th className={`${HEADER_CLASS} text-left`}>Catalyst today</th>
-          </tr>
-        </thead>
-        <tbody>
-          {members.map((member) => (
-            <tr
-              key={member.ticker}
-              className="border-t border-slate-200 align-top dark:border-slate-700"
-            >
-              <td className="p-1.5 font-mono font-semibold">{member.ticker}</td>
-              <td className="p-1.5">
-                <TierBadge tier={tierBySymbol.get(member.ticker) ?? null} />
-              </td>
-              <td className="p-1.5 text-slate-700 dark:text-slate-300">
-                {member.reason}
-              </td>
-              <td className="p-1.5 text-slate-700 dark:text-slate-300">
-                {member.catalystToday}
-                {member.source && (
-                  <div className="text-xs">
-                    <SourceLink source={member.source} />
-                  </div>
-                )}
-              </td>
+    <>
+      <div className="hidden overflow-x-auto md:block">
+        <table className="w-full text-sm text-slate-900 dark:text-slate-100">
+          <thead>
+            <tr>
+              <th className={`${HEADER_CLASS} text-left`}>Ticker</th>
+              <th className={`${HEADER_CLASS} text-left`}>Tier</th>
+              <th className={`${HEADER_CLASS} text-left`}>Reason</th>
+              <th className={`${HEADER_CLASS} text-left`}>Catalyst today</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+          </thead>
+          <tbody>
+            {members.map((member) => (
+              <tr
+                key={member.ticker}
+                className="border-t border-slate-200 align-top dark:border-slate-700"
+              >
+                <td className="p-1.5 font-mono font-semibold">
+                  {member.ticker}
+                </td>
+                <td className="p-1.5">
+                  <TierBadge tier={tierBySymbol.get(member.ticker) ?? null} />
+                </td>
+                <td className="p-1.5 text-slate-700 dark:text-slate-300">
+                  {member.reason}
+                </td>
+                <td className="p-1.5 text-slate-700 dark:text-slate-300">
+                  {member.catalystToday}
+                  {member.source && (
+                    <div className="text-xs">
+                      <SourceLink source={member.source} />
+                    </div>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <ul className="divide-y divide-slate-200 text-sm text-slate-900 dark:divide-slate-700 dark:text-slate-100 md:hidden">
+        {members.map((member) => (
+          <li key={member.ticker} className="space-y-1 py-2">
+            <div className="flex items-center gap-2">
+              <span className="font-mono font-semibold">{member.ticker}</span>
+              <TierBadge tier={tierBySymbol.get(member.ticker) ?? null} />
+            </div>
+            <p className="break-words text-slate-700 dark:text-slate-300">
+              {member.reason}
+            </p>
+            <div className="break-words text-slate-700 dark:text-slate-300">
+              <span className={LABEL_CLASS}>Catalyst today</span>{" "}
+              {member.catalystToday}
+              {member.source && (
+                <div className="text-xs">
+                  <SourceLink source={member.source} />
+                </div>
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
 
