@@ -624,10 +624,11 @@ describe('SecEdgarFundamentalService', () => {
     });
 
     it('should share one refresh between concurrent requests after expiry', async () => {
+      tickers[1] = { cik_str: 7, ticker: 'OTHER' };
       await fetchQuarters();
       jest.setSystemTime(Date.now() + TTL_MS + 1);
 
-      await Promise.all([fetchQuarters(), fetchQuarters()]);
+      await Promise.all([fetchQuarters('TEST'), fetchQuarters('OTHER')]);
 
       expect(tickerCalls()).toBe(2);
     });
