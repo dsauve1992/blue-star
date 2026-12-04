@@ -13,6 +13,7 @@ import { SessionDate } from '../../../domain/value-objects/session-date';
 import { MemberTier } from '../../../domain/value-objects/member-tier';
 import { Tier } from '../../../domain/value-objects/potent-scan-stock';
 import { ClusterId } from '../../../domain/value-objects/cluster-id';
+import { ClusterStatus } from '../../../domain/entities/cluster';
 import {
   cluster,
   clusterMember,
@@ -20,12 +21,26 @@ import {
   memberId,
 } from '../../../test/fixtures';
 
+const OTHER_ID = '33333333-3333-4333-8333-333333333333';
+// proposal.repository.integration.spec.ts writes these tables in parallel, so this file touches only its own clusters.
+const OWN_CLUSTER_IDS = [CLUSTER_ID, OTHER_ID];
+
+const deleteOwnClusters = async (databaseService: DatabaseService) => {
+  await databaseService.query(
+    'DELETE FROM potent_cluster_members WHERE cluster_id = ANY($1)',
+    [OWN_CLUSTER_IDS],
+  );
+  await databaseService.query(
+    'DELETE FROM potent_clusters WHERE id = ANY($1)',
+    [OWN_CLUSTER_IDS],
+  );
+};
+
 describe('ClusterRepository Integration', () => {
   let module: TestingModule;
   let repository: ClusterRepository;
   let databaseService: DatabaseService;
 
-  const OTHER_ID = '33333333-3333-4333-8333-333333333333';
   const REMOVED_AT = new Date('2026-11-27T15:00:00.000Z');
   const CLOSED_AT = new Date('2026-11-28T15:00:00.000Z');
 
@@ -49,8 +64,7 @@ describe('ClusterRepository Integration', () => {
   });
 
   beforeEach(async () => {
-    await databaseService.query('DELETE FROM potent_cluster_members');
-    await databaseService.query('DELETE FROM potent_clusters');
+    await deleteOwnClusters(databaseService);
   });
 
   it('should return null for an unknown cluster', async () => {
@@ -137,13 +151,14 @@ describe('ClusterRepository Integration', () => {
       }),
     );
 
-    const tracking = await repository.findAll('tracking');
-    const closed = await repository.findAll('closed');
-    const all = await repository.findAll();
+    const ownIds = async (status?: ClusterStatus) =>
+      (await repository.findAll(status))
+        .map((c) => c.id)
+        .filter((id) => OWN_CLUSTER_IDS.includes(id.value));
 
-    expect(tracking.map((c) => c.id)).toEqual([ClusterId.of(CLUSTER_ID)]);
-    expect(closed.map((c) => c.id)).toEqual([ClusterId.of(OTHER_ID)]);
-    expect(all).toHaveLength(2);
+    expect(await ownIds('tracking')).toEqual([ClusterId.of(CLUSTER_ID)]);
+    expect(await ownIds('closed')).toEqual([ClusterId.of(OTHER_ID)]);
+    expect(await ownIds()).toHaveLength(2);
   });
 });
 
@@ -166,7 +181,6 @@ const tier = (
 });
 
 describe('MemberTierRepository Integration', () => {
-  const OTHER_ID = '33333333-3333-4333-8333-333333333333';
   let module: TestingModule;
   let repository: MemberTierRepository;
   let clusters: ClusterRepository;
@@ -195,8 +209,7 @@ describe('MemberTierRepository Integration', () => {
 
   beforeEach(async () => {
     await databaseService.query('DELETE FROM potent_member_tiers');
-    await databaseService.query('DELETE FROM potent_cluster_members');
-    await databaseService.query('DELETE FROM potent_clusters');
+    await deleteOwnClusters(databaseService);
     await clusters.save(cluster());
     await clusters.save(
       cluster({
