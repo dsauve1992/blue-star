@@ -42,6 +42,12 @@ export class WatchlistMonitoringCronService {
   private readonly logger = new Logger(WatchlistMonitoringCronService.name);
   private readonly breakoutTopic = NotificationTopic.of('blue-star-breakout');
   private readonly gapTopic = NotificationTopic.of('blue-star-gap');
+  private readonly breakoutJobOptions = {
+    jobName: 'Watchlist Breakout Monitoring',
+    jobType: 'breakout',
+    frequency: '5m',
+  } as const;
+  private breakoutFailureReported = false;
   private readonly gapJobOptions = {
     jobName: 'Watchlist Gap Monitoring',
     jobType: 'gap',
@@ -69,7 +75,7 @@ export class WatchlistMonitoringCronService {
       return;
     }
 
-    const jobName = 'Watchlist Breakout Monitoring';
+    const { jobName } = this.breakoutJobOptions;
     this.logger.log(`Starting ${jobName}...`);
 
     try {
@@ -82,10 +88,19 @@ export class WatchlistMonitoringCronService {
         `Found ${activeMonitorings.length} active breakout monitorings`,
       );
 
+      let attempted = 0;
+      let failed = 0;
+      let firstError: unknown;
       for (const monitoring of activeMonitorings) {
         try {
-          await this.processMonitoring(monitoring.watchlistId);
+          const result = await this.processMonitoring(monitoring.watchlistId);
+          attempted += result.checked;
+          failed += result.failed;
+          firstError ??= result.firstError;
         } catch (error) {
+          attempted++;
+          failed++;
+          firstError ??= error;
           const errorMessage =
             error instanceof Error ? error.message : 'Unknown error';
           this.logger.error(
@@ -93,23 +108,51 @@ export class WatchlistMonitoringCronService {
           );
         }
       }
+
+      if (failed > 0 && failed === attempted) {
+        const firstMessage =
+          firstError instanceof Error ? firstError.message : 'Unknown error';
+        await this.reportBreakoutFailure(
+          new Error(
+            `${failed} of ${attempted} breakout checks failed: ${firstMessage}`,
+          ),
+        );
+      } else {
+        this.breakoutFailureReported = false;
+      }
     } catch (error) {
       const errorMessage =
         error instanceof Error ? error.message : 'Unknown error';
       this.logger.error(`${jobName} failed: ${errorMessage}`);
+      await this.reportBreakoutFailure(error);
     }
   }
 
-  private async processMonitoring(watchlistId: WatchlistId): Promise<void> {
+  private async reportBreakoutFailure(error: unknown): Promise<void> {
+    if (this.breakoutFailureReported) {
+      return;
+    }
+    this.breakoutFailureReported = true;
+    await this.cronJobNotificationService.notifyJobError(
+      this.breakoutJobOptions,
+      error,
+    );
+  }
+
+  private async processMonitoring(
+    watchlistId: WatchlistId,
+  ): Promise<{ checked: number; failed: number; firstError?: unknown }> {
     const watchlist = await this.findWatchlistTickers.execute(watchlistId);
 
     if (!watchlist) {
       this.logger.warn(
         `Watchlist ${watchlistId.value} not found, skipping monitoring`,
       );
-      return;
+      return { checked: 0, failed: 0 };
     }
 
+    let failed = 0;
+    let firstError: unknown;
     for (const ticker of watchlist.tickers) {
       try {
         const result = await this.breakoutDetectionService.detect(ticker);
@@ -131,6 +174,8 @@ export class WatchlistMonitoringCronService {
           );
         }
       } catch (error) {
+        failed++;
+        firstError ??= error;
         const errorMessage =
           error instanceof Error ? error.message : 'Unknown error';
         this.logger.warn(
@@ -138,6 +183,8 @@ export class WatchlistMonitoringCronService {
         );
       }
     }
+
+    return { checked: watchlist.tickers.length, failed, firstError };
   }
 
   private async sendBreakoutAlert(
