@@ -1,5 +1,4 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { DateTime } from 'luxon';
 import {
   MARKET_DATA_CACHE_REPOSITORY,
   MARKET_DATA_SERVICE,
@@ -19,7 +18,7 @@ import {
 import { DateRange } from '../../../../shared/value-objects/date-range';
 import { PricePoint } from '../../domain/value-objects/price-point';
 import { Symbol } from '../../../../shared/value-objects/symbol';
-import { MARKET_TIMEZONE } from '../../../../shared/utils/market-clock';
+import { lastClosedSessionDate } from '../../../../shared/utils/market-clock';
 
 const MAX_END_GAP_DAYS = 1;
 
@@ -154,7 +153,7 @@ export class CachedMarketDataService implements MarketDataService {
     if (interval === '1d') {
       return (
         latestCachedDate.toISOString().split('T')[0] >=
-        this.latestClosedSessionDate(dateRange.endDate)
+        lastClosedSessionDate(dateRange.endDate)
       );
     }
 
@@ -169,22 +168,6 @@ export class CachedMarketDataService implements MarketDataService {
     }
 
     return true;
-  }
-
-  private latestClosedSessionDate(endDate: Date): string {
-    let close = DateTime.fromJSDate(endDate, { zone: MARKET_TIMEZONE }).set({
-      hour: 16,
-      minute: 0,
-      second: 0,
-      millisecond: 0,
-    });
-    if (close.toMillis() > endDate.getTime()) {
-      close = close.minus({ days: 1 });
-    }
-    while (close.weekday > 5) {
-      close = close.minus({ days: 1 });
-    }
-    return close.toISODate()!;
   }
 
   private maxStalenessDaysFor(interval: '1d' | '1wk' | '1mo'): number {

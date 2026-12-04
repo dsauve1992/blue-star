@@ -179,6 +179,11 @@ describe('TrackMemberTiersUseCase', () => {
 
       await useCase.execute();
 
+      expect(bars.dailyBarsSince).toHaveBeenNthCalledWith(
+        1,
+        Symbol.of('AAA'),
+        SessionDate.of('2025-10-16'),
+      );
       expect(savedRows(tiers)).toEqual([
         [memberId('AAA'), '2026-11-20'],
         [memberId('AAA'), '2026-11-23'],

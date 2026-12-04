@@ -14,3 +14,15 @@ export function getMarketDateKey(now: Date = new Date()): string {
     'yyyy-LL-dd',
   );
 }
+
+export function lastClosedSessionDate(instant: Date): string {
+  const marketTime = DateTime.fromJSDate(instant, { zone: MARKET_TIMEZONE });
+  let closed =
+    minuteOfDay(marketTime) >= minuteOfDay(REGULAR_SESSION_CLOSE)
+      ? marketTime
+      : marketTime.minus({ days: 1 });
+  while (closed.weekday > 5) {
+    closed = closed.minus({ days: 1 });
+  }
+  return closed.toFormat('yyyy-LL-dd');
+}
