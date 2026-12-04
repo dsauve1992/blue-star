@@ -69,7 +69,7 @@ npx tsc --noEmit && npm run lint && npm run test
 
 - PostgreSQL with `db-migrate` (SQL migrations in `apps/backend/migrations/sqls/`)
 - UUID primary keys; event sourcing: `positions` + `position_events` tables
-- Local dev runs Postgres in Docker via `apps/backend/docker-compose.yml` (port 5432, db `blue_star_db`). Start it with `npm run db:up --workspace=backend`; `npm run dev` only runs migrations against it, and `npm run dev:backend`/`dev:frontend` do neither.
+- Local dev runs Postgres in Docker via `apps/backend/docker-compose.yml` (port 5432, db `blue_star_db`). Start it with `npm run db:up --workspace=backend`; none of the dev scripts start it.
 
 ### Deployment
 
