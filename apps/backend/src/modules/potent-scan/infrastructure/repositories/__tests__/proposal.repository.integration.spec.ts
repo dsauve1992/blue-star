@@ -3,6 +3,7 @@ import { ConfigModule } from '@nestjs/config';
 import { DatabaseService } from '../../../../../config/database.service';
 import { ProposalRepository } from '../../../domain/repositories/proposal.repository.interface';
 import { ProposalRepositoryImpl } from '../proposal.repository';
+import { ClusterRepositoryImpl } from '../cluster.repository';
 import { PROPOSAL_REPOSITORY } from '../../../constants/tokens';
 import { ProposalRun } from '../../../domain/value-objects/cluster-proposal';
 import { ClusterId } from '../../../domain/value-objects/cluster-id';
@@ -12,6 +13,9 @@ import {
   CLUSTER_ID,
   JOINED_AT,
   PROPOSAL_ID,
+  cluster,
+  clusterMember,
+  memberId,
   proposal,
   proposedCluster,
 } from '../../../test/fixtures';
@@ -140,6 +144,119 @@ describe('ProposalRepository Integration', () => {
     expect(await repository.findById(ProposalId.of(PROPOSAL_ID))).toEqual(
       accepted,
     );
+  });
+
+  describe('saveAcceptance', () => {
+    const FIRST_ID = '99999999-9999-4999-8999-999999999999';
+    const SECOND_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    const CLUSTER_IDS = [FIRST_ID, SECOND_ID];
+
+    const owned = (ticker: string, overrides = {}) =>
+      clusterMember(ticker, { id: memberId(ticker, 7), ...overrides });
+    const ownedCluster = (id: string, tickers: string[]) =>
+      cluster({
+        id: ClusterId.of(id),
+        members: tickers.map((ticker) => owned(ticker)),
+      });
+    const accepted = (clusterIds: string[]) =>
+      proposal({
+        status: 'accepted',
+        clusterIds: clusterIds.map((id) => ClusterId.of(id)),
+        decidedAt: DECIDED_AT,
+      });
+
+    const countClusters = async (): Promise<number> => {
+      const result = (await databaseService.query(
+        'SELECT count(*)::int AS count FROM potent_clusters WHERE id = ANY($1)',
+        [CLUSTER_IDS],
+      )) as { rows: { count: number }[] };
+      return result.rows[0].count;
+    };
+    const countMembers = async (): Promise<number> => {
+      const result = (await databaseService.query(
+        'SELECT count(*)::int AS count FROM potent_cluster_members WHERE cluster_id = ANY($1)',
+        [CLUSTER_IDS],
+      )) as { rows: { count: number }[] };
+      return result.rows[0].count;
+    };
+
+    beforeEach(async () => {
+      await databaseService.query(
+        'DELETE FROM potent_cluster_members WHERE cluster_id = ANY($1)',
+        [CLUSTER_IDS],
+      );
+      await databaseService.query(
+        'DELETE FROM potent_clusters WHERE id = ANY($1)',
+        [CLUSTER_IDS],
+      );
+    });
+
+    afterAll(async () => {
+      await databaseService.query(
+        'DELETE FROM potent_cluster_members WHERE cluster_id = ANY($1)',
+        [CLUSTER_IDS],
+      );
+      await databaseService.query(
+        'DELETE FROM potent_clusters WHERE id = ANY($1)',
+        [CLUSTER_IDS],
+      );
+    });
+
+    it('should write the decision and the clusters with their members', async () => {
+      await repository.replacePending([proposal()], run());
+
+      const saved = await repository.saveAcceptance(accepted(CLUSTER_IDS), [
+        ownedCluster(FIRST_ID, ['AAA']),
+        ownedCluster(SECOND_ID, ['BBB', 'CCC']),
+      ]);
+
+      expect(saved).toBe(true);
+      expect(await repository.findById(ProposalId.of(PROPOSAL_ID))).toEqual(
+        accepted(CLUSTER_IDS),
+      );
+      expect(await countClusters()).toBe(2);
+      expect(await countMembers()).toBe(3);
+    });
+
+    it('should leave the proposal pending and write no cluster when a cluster write fails', async () => {
+      await repository.replacePending([proposal()], run());
+      await new ClusterRepositoryImpl(databaseService).save(
+        ownedCluster(FIRST_ID, ['AAA']),
+      );
+      const duplicateTicker = cluster({
+        id: ClusterId.of(FIRST_ID),
+        members: [owned('AAA', { id: memberId('AAA', 8) })],
+      });
+
+      await expect(
+        repository.saveAcceptance(accepted([SECOND_ID, FIRST_ID]), [
+          ownedCluster(SECOND_ID, ['CCC']),
+          duplicateTicker,
+        ]),
+      ).rejects.toThrow();
+
+      expect(await repository.findById(ProposalId.of(PROPOSAL_ID))).toEqual(
+        proposal(),
+      );
+      expect(await countClusters()).toBe(1);
+      expect(await countMembers()).toBe(1);
+    });
+
+    it('should return false and write no cluster for an already decided proposal', async () => {
+      await repository.replacePending([proposal()], run());
+      const rejected = proposal({ status: 'rejected', decidedAt: DECIDED_AT });
+      await repository.saveDecision(rejected);
+
+      const saved = await repository.saveAcceptance(accepted([FIRST_ID]), [
+        ownedCluster(FIRST_ID, ['AAA']),
+      ]);
+
+      expect(saved).toBe(false);
+      expect(await repository.findById(ProposalId.of(PROPOSAL_ID))).toEqual(
+        rejected,
+      );
+      expect(await countClusters()).toBe(0);
+    });
   });
 
   it('should return the latest succeeded run, ignoring failures', async () => {

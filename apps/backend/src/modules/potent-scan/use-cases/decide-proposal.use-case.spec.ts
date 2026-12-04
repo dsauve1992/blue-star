@@ -101,6 +101,7 @@ describe('Proposal decision use cases', () => {
       replacePending: jest.fn(),
       recordRun: jest.fn(),
       saveDecision: jest.fn().mockResolvedValue(true),
+      saveAcceptance: jest.fn().mockResolvedValue(true),
       findById: jest.fn().mockResolvedValue(proposal()),
       findByScanDate: jest.fn(),
       findLatestSucceededRun: jest.fn(),
@@ -162,17 +163,14 @@ describe('Proposal decision use cases', () => {
 
     const result = await accept.execute({ proposalId });
 
-    expect(clusters.save).toHaveBeenNthCalledWith(
-      1,
-      created(NEW_ID, [member('AAA'), member('BBB'), member('CCC')]),
-    );
-    expect(proposals.saveDecision).toHaveBeenNthCalledWith(
-      1,
+    expect(proposals.saveAcceptance).toHaveBeenCalledTimes(1);
+    expect(proposals.saveAcceptance).toHaveBeenCalledWith(
       proposal({
         status: 'accepted',
         clusterIds: [ClusterId.of(NEW_ID)],
         decidedAt: NOW,
       }),
+      [created(NEW_ID, [member('AAA'), member('BBB'), member('CCC')])],
     );
     expect(result).toEqual({ clusterIds: [ClusterId.of(NEW_ID)] });
   });
@@ -189,28 +187,27 @@ describe('Proposal decision use cases', () => {
       },
     });
 
-    expect(clusters.save).toHaveBeenNthCalledWith(
-      1,
-      created(
-        NEW_ID,
-        [
-          member('AAA'),
-          member('CCC'),
-          member('DDD', {
-            reason: null,
-            catalyst: 'Won a DOE enrichment contract',
-          }),
-        ],
-        { name: 'SMR fuel chain' },
-      ),
-    );
-    expect(proposals.saveDecision).toHaveBeenNthCalledWith(
-      1,
+    expect(proposals.saveAcceptance).toHaveBeenCalledTimes(1);
+    expect(proposals.saveAcceptance).toHaveBeenCalledWith(
       proposal({
         status: 'edited',
         clusterIds: [ClusterId.of(NEW_ID)],
         decidedAt: NOW,
       }),
+      [
+        created(
+          NEW_ID,
+          [
+            member('AAA'),
+            member('CCC'),
+            member('DDD', {
+              reason: null,
+              catalyst: 'Won a DOE enrichment contract',
+            }),
+          ],
+          { name: 'SMR fuel chain' },
+        ),
+      ],
     );
   });
 
@@ -223,8 +220,7 @@ describe('Proposal decision use cases', () => {
     ).rejects.toThrow(
       new InvariantError('Not hits of the 2026-11-25 scan: ZZZ'),
     );
-    expect(proposals.saveDecision).not.toHaveBeenCalled();
-    expect(clusters.save).not.toHaveBeenCalled();
+    expect(proposals.saveAcceptance).not.toHaveBeenCalled();
   });
 
   it('should create every cluster of the applied alternative', async () => {
@@ -263,19 +259,11 @@ describe('Proposal decision use cases', () => {
     const members = (n: number) =>
       ['AAA', 'BBB', 'CCC'].map((t) => member(t, { id: memberId(t, n) }));
     const overrides = { description: 'Fuel only', sources: [] };
-    expect(clusters.save).toHaveBeenNthCalledWith(
-      1,
-      created(NEW_ID, members(0), { ...overrides, name: 'Fuel' }),
-    );
-    expect(clusters.save).toHaveBeenNthCalledWith(
-      2,
-      created(SECOND_ID, members(1), { ...overrides, name: 'Reactors' }),
-    );
     expect(result).toEqual({
       clusterIds: [ClusterId.of(NEW_ID), ClusterId.of(SECOND_ID)],
     });
-    expect(proposals.saveDecision).toHaveBeenNthCalledWith(
-      1,
+    expect(proposals.saveAcceptance).toHaveBeenCalledTimes(1);
+    expect(proposals.saveAcceptance).toHaveBeenCalledWith(
       proposal({
         content: withAlternative.content,
         status: 'accepted',
@@ -283,6 +271,10 @@ describe('Proposal decision use cases', () => {
         clusterIds: [ClusterId.of(NEW_ID), ClusterId.of(SECOND_ID)],
         decidedAt: NOW,
       }),
+      [
+        created(NEW_ID, members(0), { ...overrides, name: 'Fuel' }),
+        created(SECOND_ID, members(1), { ...overrides, name: 'Reactors' }),
+      ],
     );
   });
 
@@ -290,7 +282,7 @@ describe('Proposal decision use cases', () => {
     await expect(
       accept.execute({ proposalId, alternativeIndex: 2 }),
     ).rejects.toThrow(InvariantError);
-    expect(clusters.save).not.toHaveBeenCalled();
+    expect(proposals.saveAcceptance).not.toHaveBeenCalled();
   });
 
   it('should add an accepted addition to its cluster with reason and source', async () => {
@@ -305,19 +297,27 @@ describe('Proposal decision use cases', () => {
       1,
       ClusterId.of(CLUSTER_ID),
     );
-    expect(clusters.save).toHaveBeenNthCalledWith(
-      1,
-      cluster({
-        members: [
-          clusterMember('AAA'),
-          clusterMember('BBB'),
-          clusterMember('DDD', {
-            joinedAt: NOW,
-            reason: 'Also an SMR fuel supplier',
-            source: 'https://news.example.com/DDD',
-          }),
-        ],
+    expect(proposals.saveAcceptance).toHaveBeenCalledTimes(1);
+    expect(proposals.saveAcceptance).toHaveBeenCalledWith(
+      proposal({
+        content: { kind: 'addition', addition },
+        status: 'accepted',
+        clusterIds: [ClusterId.of(CLUSTER_ID)],
+        decidedAt: NOW,
       }),
+      [
+        cluster({
+          members: [
+            clusterMember('AAA'),
+            clusterMember('BBB'),
+            clusterMember('DDD', {
+              joinedAt: NOW,
+              reason: 'Also an SMR fuel supplier',
+              source: 'https://news.example.com/DDD',
+            }),
+          ],
+        }),
+      ],
     );
     expect(result).toEqual({ clusterIds: [ClusterId.of(CLUSTER_ID)] });
   });
@@ -333,8 +333,7 @@ describe('Proposal decision use cases', () => {
     await expect(accept.execute({ proposalId })).rejects.toThrow(
       new StateError('Cluster Nuclear is closed'),
     );
-    expect(proposals.saveDecision).not.toHaveBeenCalled();
-    expect(clusters.save).not.toHaveBeenCalled();
+    expect(proposals.saveAcceptance).not.toHaveBeenCalled();
   });
 
   it('should refuse an addition of a ticker that is already an active member', async () => {
@@ -345,7 +344,7 @@ describe('Proposal decision use cases', () => {
     );
 
     await expect(accept.execute({ proposalId })).rejects.toThrow(StateError);
-    expect(proposals.saveDecision).not.toHaveBeenCalled();
+    expect(proposals.saveAcceptance).not.toHaveBeenCalled();
   });
 
   it('should refuse to accept a proposal that is already decided', async () => {
@@ -354,15 +353,15 @@ describe('Proposal decision use cases', () => {
     await expect(accept.execute({ proposalId })).rejects.toThrow(
       new StateError(`Proposal ${PROPOSAL_ID} is already rejected`),
     );
-    expect(clusters.save).not.toHaveBeenCalled();
+    expect(proposals.saveAcceptance).not.toHaveBeenCalled();
   });
 
-  it('should create no cluster when another request decided the proposal first', async () => {
-    proposals.saveDecision.mockResolvedValue(false);
+  it('should throw when another request decided the proposal first', async () => {
+    proposals.saveAcceptance.mockResolvedValue(false);
     mockIds(NEW_ID, memberId('AAA'), memberId('BBB'), memberId('CCC'));
 
     await expect(accept.execute({ proposalId })).rejects.toThrow(StateError);
-    expect(clusters.save).not.toHaveBeenCalled();
+    expect(proposals.saveAcceptance).toHaveBeenCalledTimes(1);
   });
 
   it('should refuse an edit and an alternative together', async () => {
@@ -392,8 +391,7 @@ describe('Proposal decision use cases', () => {
     ).rejects.toThrow(
       new InvariantError('Accept with an edit or an alternative, not both'),
     );
-    expect(proposals.saveDecision).not.toHaveBeenCalled();
-    expect(clusters.save).not.toHaveBeenCalled();
+    expect(proposals.saveAcceptance).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -407,8 +405,7 @@ describe('Proposal decision use cases', () => {
     await expect(accept.execute({ proposalId, ...change })).rejects.toThrow(
       new InvariantError('An addition is accepted as proposed'),
     );
-    expect(proposals.saveDecision).not.toHaveBeenCalled();
-    expect(clusters.save).not.toHaveBeenCalled();
+    expect(proposals.saveAcceptance).not.toHaveBeenCalled();
   });
 
   it('should throw NotFoundError for an unknown proposal', async () => {

@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { PoolClient } from 'pg';
 import { DatabaseService } from '../../../../config/database.service';
 import { Symbol } from '../../../../shared/value-objects/symbol';
 import { ClusterRepository } from '../../domain/repositories/cluster.repository.interface';
@@ -37,55 +38,62 @@ interface MemberRow {
 const CLUSTER_COLUMNS = `id, name, description, shared_catalyst, sources, origin_proposal_id,
   source_scan_date::text AS source_scan_date, status, created_at, closed_at`;
 
+export async function writeCluster(
+  client: PoolClient,
+  cluster: Cluster,
+): Promise<void> {
+  await client.query(
+    `INSERT INTO potent_clusters
+       (id, name, description, shared_catalyst, sources, origin_proposal_id,
+        source_scan_date, status, created_at, closed_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+       ON CONFLICT (id) DO UPDATE SET
+         name = EXCLUDED.name,
+         description = EXCLUDED.description,
+         status = EXCLUDED.status,
+         closed_at = EXCLUDED.closed_at`,
+    [
+      cluster.id.value,
+      cluster.name,
+      cluster.description,
+      cluster.sharedCatalyst,
+      cluster.sources,
+      cluster.originProposalId,
+      cluster.sourceScanDate.value,
+      cluster.status,
+      cluster.createdAt,
+      cluster.closedAt,
+    ],
+  );
+
+  for (const member of cluster.members) {
+    await client.query(
+      `INSERT INTO potent_cluster_members
+         (id, cluster_id, ticker, joined_at, reason, catalyst, source, removed_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+         ON CONFLICT (id) DO UPDATE SET removed_at = EXCLUDED.removed_at`,
+      [
+        member.id,
+        cluster.id.value,
+        member.ticker.value,
+        member.joinedAt,
+        member.reason,
+        member.catalyst,
+        member.source,
+        member.removedAt,
+      ],
+    );
+  }
+}
+
 @Injectable()
 export class ClusterRepositoryImpl implements ClusterRepository {
   constructor(private readonly databaseService: DatabaseService) {}
 
   async save(cluster: Cluster): Promise<void> {
-    await this.databaseService.transaction(async (client) => {
-      await client.query(
-        `INSERT INTO potent_clusters
-         (id, name, description, shared_catalyst, sources, origin_proposal_id,
-          source_scan_date, status, created_at, closed_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-         ON CONFLICT (id) DO UPDATE SET
-           name = EXCLUDED.name,
-           description = EXCLUDED.description,
-           status = EXCLUDED.status,
-           closed_at = EXCLUDED.closed_at`,
-        [
-          cluster.id.value,
-          cluster.name,
-          cluster.description,
-          cluster.sharedCatalyst,
-          cluster.sources,
-          cluster.originProposalId,
-          cluster.sourceScanDate.value,
-          cluster.status,
-          cluster.createdAt,
-          cluster.closedAt,
-        ],
-      );
-
-      for (const member of cluster.members) {
-        await client.query(
-          `INSERT INTO potent_cluster_members
-           (id, cluster_id, ticker, joined_at, reason, catalyst, source, removed_at)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-           ON CONFLICT (id) DO UPDATE SET removed_at = EXCLUDED.removed_at`,
-          [
-            member.id,
-            cluster.id.value,
-            member.ticker.value,
-            member.joinedAt,
-            member.reason,
-            member.catalyst,
-            member.source,
-            member.removedAt,
-          ],
-        );
-      }
-    });
+    await this.databaseService.transaction((client) =>
+      writeCluster(client, cluster),
+    );
   }
 
   async findById(id: ClusterId): Promise<Cluster | null> {

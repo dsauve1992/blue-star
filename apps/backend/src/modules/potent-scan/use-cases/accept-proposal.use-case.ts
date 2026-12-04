@@ -64,13 +64,10 @@ export class AcceptProposalUseCase {
     }
 
     const clusters = await this.decide(proposal, request);
-    if (!(await this.proposalRepository.saveDecision(proposal))) {
+    if (!(await this.proposalRepository.saveAcceptance(proposal, clusters))) {
       throw new StateError(
         `Proposal ${proposal.id.value} was decided by another request`,
       );
-    }
-    for (const cluster of clusters) {
-      await this.clusterRepository.save(cluster);
     }
     return { clusterIds: clusters.map((cluster) => cluster.id) };
   }
