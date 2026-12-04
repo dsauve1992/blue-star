@@ -36,7 +36,7 @@ export function SourceLink({ source }: { source: string }) {
       title={source}
       className={
         label
-          ? `inline-block max-w-[16rem] truncate align-bottom ${LINK_CLASSES}`
+          ? `inline-block max-w-[min(16rem,100%)] md:max-w-[16rem] truncate align-bottom ${LINK_CLASSES}`
           : `break-all ${LINK_CLASSES}`
       }
     >
