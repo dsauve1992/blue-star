@@ -93,10 +93,10 @@ function MembersTable({
               <span className="font-mono font-semibold">{member.ticker}</span>
               <TierBadge tier={tierBySymbol.get(member.ticker) ?? null} />
             </div>
-            <p className="text-slate-700 dark:text-slate-300">
+            <p className="break-words text-slate-700 dark:text-slate-300">
               {member.reason}
             </p>
-            <div className="text-slate-700 dark:text-slate-300">
+            <div className="break-words text-slate-700 dark:text-slate-300">
               <span className={LABEL_CLASS}>Catalyst today</span>{" "}
               {member.catalystToday}
               {member.source && (
