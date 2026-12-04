@@ -52,6 +52,13 @@ export function ClusterMemberCard({
   );
   const isRemoved = member.removedAt !== null;
   const latestTier = member.tiers.at(-1)?.tier;
+  const joined = formatTimestampDate(member.joinedAt);
+  const returnTitle =
+    member.returnSinceJoinPct === null
+      ? undefined
+      : isRemoved
+        ? `Return from joined ${joined} to removed ${formatTimestampDate(member.removedAt!)}`
+        : `Return since joined ${joined}`;
 
   return (
     <ChartGridCardFrame
@@ -80,12 +87,17 @@ export function ClusterMemberCard({
             latestTier && <TierBadge tier={latestTier} />
           )}
           <span
-            className={cn(
-              "shrink-0 whitespace-nowrap font-mono tabular-nums",
-              !isRemoved && returnClass(member.returnSinceJoinPct),
-            )}
+            className="shrink-0 whitespace-nowrap font-mono tabular-nums"
+            title={returnTitle}
           >
-            {formatPercent(member.returnSinceJoinPct)}
+            <span className="text-slate-500 dark:text-slate-400">Join </span>
+            <span
+              className={cn(
+                !isRemoved && returnClass(member.returnSinceJoinPct),
+              )}
+            >
+              {formatPercent(member.returnSinceJoinPct)}
+            </span>
           </span>
           <span className="shrink-0 whitespace-nowrap font-mono text-slate-500 dark:text-slate-400">
             ADR {formatPercent(member.adrPct)}
