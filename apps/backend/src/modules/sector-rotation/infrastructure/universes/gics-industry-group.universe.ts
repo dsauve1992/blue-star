@@ -1,3 +1,4 @@
+import type { GicsIndustryGroup } from '../../../stock-classification/stock-classification.module';
 import { RotationMember } from '../../domain/value-objects/rotation-member';
 import { RotationUniverse } from '../../domain/value-objects/rotation-universe';
 
@@ -5,7 +6,7 @@ export const GICS_INDUSTRY_GROUP_UNIVERSE_ID = 'gics-industry-group';
 
 // Yahoo's ^SP500-<code> group subindices have no price history for most groups,
 // so each GICS industry group is tracked through a proxy ETF.
-const MEMBERS: ReadonlyArray<{ name: string; symbol: string }> = [
+const MEMBERS: ReadonlyArray<{ name: GicsIndustryGroup; symbol: string }> = [
   { name: 'Energy', symbol: 'XLE' },
   { name: 'Materials', symbol: 'XLB' },
   { name: 'Capital Goods', symbol: 'XLI' },
