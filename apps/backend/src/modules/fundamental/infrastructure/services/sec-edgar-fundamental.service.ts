@@ -106,12 +106,15 @@ const SPLIT_RATIO_TOLERANCE = 0.02;
 const SPLIT_MIN_PERIODS = 2;
 const MS_PER_DAY = 1000 * 60 * 60 * 24;
 const SEC_TIMEOUT_MS = 15_000;
+const CIK_MAP_TTL_MS = 24 * 60 * 60 * 1000;
 
 @Injectable()
 export class SecEdgarFundamentalService implements FundamentalService {
   private readonly logger = new Logger(SecEdgarFundamentalService.name);
   private readonly userAgent: string;
-  private cikByTicker: Promise<Map<string, string>> | null = null;
+  private cikByTicker: Map<string, string> | null = null;
+  private cikByTickerLoadedAt = 0;
+  private cikByTickerRequest: Promise<Map<string, string>> | null = null;
   private readonly inFlightConcepts = new Map<
     string,
     Promise<Record<string, SecConcept> | null>
@@ -305,13 +308,31 @@ export class SecEdgarFundamentalService implements FundamentalService {
   }
 
   private loadCikByTicker(): Promise<Map<string, string>> {
-    if (!this.cikByTicker) {
-      this.cikByTicker = this.fetchCikByTicker().catch((error: unknown) => {
-        this.cikByTicker = null;
-        throw error;
-      });
+    if (this.cikByTicker && !this.isCikMapExpired()) {
+      return Promise.resolve(this.cikByTicker);
     }
-    return this.cikByTicker;
+    this.cikByTickerRequest ??= this.refreshCikByTicker().finally(() => {
+      this.cikByTickerRequest = null;
+    });
+    return this.cikByTickerRequest;
+  }
+
+  private isCikMapExpired(): boolean {
+    return Date.now() - this.cikByTickerLoadedAt > CIK_MAP_TTL_MS;
+  }
+
+  private async refreshCikByTicker(): Promise<Map<string, string>> {
+    try {
+      this.cikByTicker = await this.fetchCikByTicker();
+      this.cikByTickerLoadedAt = Date.now();
+      return this.cikByTicker;
+    } catch (error) {
+      if (!this.cikByTicker) throw error;
+      this.logger.warn(
+        `SEC company_tickers refresh failed, serving the previous map: ${String(error)}`,
+      );
+      return this.cikByTicker;
+    }
   }
 
   private async fetchCikByTicker(): Promise<Map<string, string>> {
