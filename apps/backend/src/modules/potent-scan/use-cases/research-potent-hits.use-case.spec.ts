@@ -49,9 +49,11 @@ class FakeResearcher implements HitResearcher {
   batches: ResearchSubject[][] = [];
   failOnBatch: number | null = null;
   skip = new Set<string>();
+  skipFirstAttempt = new Set<string>();
 
   research(_: SessionDate, subjects: ResearchSubject[]) {
     this.batches.push(subjects);
+    const firstAttempt = this.batches.length === 1;
     if (this.failOnBatch === this.batches.length) {
       return Promise.reject(
         new HitResearchBatchError('Anthropic API overloaded', usage(0.002), [
@@ -62,6 +64,10 @@ class FakeResearcher implements HitResearcher {
     return Promise.resolve({
       research: subjects
         .filter((subject) => !this.skip.has(subject.symbol))
+        .filter(
+          (subject) =>
+            !(firstAttempt && this.skipFirstAttempt.has(subject.symbol)),
+        )
         .map((subject) => researchFor(subject.symbol)),
       usage: usage(0.01),
     });
@@ -217,6 +223,10 @@ describe('ResearchPotentHitsUseCase', () => {
       ),
     );
 
+    expect(researcher.batches.map((b) => b.map((s) => s.symbol))).toEqual([
+      ['AAA', 'BBB'],
+      ['BBB'],
+    ]);
     expect(researchRepository.saveRun).toHaveBeenNthCalledWith(
       1,
       [researchFor('AAA')],
@@ -227,11 +237,33 @@ describe('ResearchPotentHitsUseCase', () => {
         researchedCount: 1,
         missingSymbols: ['BBB'],
         headlineFetchErrors: [],
-        usage: usage(0.01),
+        usage: {
+          inputTokens: 2000,
+          outputTokens: 400,
+          webSearchRequests: 2,
+          costUsd: 0.02,
+        },
         error: null,
         startedAt: STARTED,
         finishedAt: STARTED,
       },
+    );
+  });
+
+  it('should retry once the hits the researcher left out and succeed when the retry covers them', async () => {
+    researcher.skipFirstAttempt.add('BBB');
+
+    const result = await useCase.execute({ sessionDate: SESSION });
+
+    expect(researcher.batches.map((b) => b.map((s) => s.symbol))).toEqual([
+      ['AAA', 'BBB'],
+      ['BBB'],
+    ]);
+    expect(result.researchedCount).toBe(2);
+    expect(result.usage.costUsd).toBeCloseTo(0.02);
+    expect(researchRepository.saveRun).toHaveBeenCalledWith(
+      [researchFor('AAA'), researchFor('BBB')],
+      expect.objectContaining({ status: 'succeeded', missingSymbols: [] }),
     );
   });
 
