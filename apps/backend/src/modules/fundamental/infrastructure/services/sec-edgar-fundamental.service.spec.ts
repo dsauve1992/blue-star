@@ -555,6 +555,85 @@ describe('SecEdgarFundamentalService', () => {
     expect(tickerCalls).toHaveLength(2);
   });
 
+  describe('company_tickers.json refresh', () => {
+    const TTL_MS = 24 * 60 * 60 * 1000;
+    let tickers: Record<string, { cik_str: number; ticker: string }>;
+    let failTickers: boolean;
+
+    beforeEach(() => {
+      jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'] });
+      jest.setSystemTime(new Date('2026-01-01T00:00:00Z'));
+      tickers = { 0: { cik_str: 1425205, ticker: 'TEST' } };
+      failTickers = false;
+      fetchMock = jest.fn((url: string) => {
+        if (!url.endsWith('company_tickers.json')) {
+          return Promise.resolve({
+            ok: true,
+            status: 200,
+            json: () => Promise.resolve(companyFacts(calendarYear2024)),
+          });
+        }
+        return failTickers
+          ? Promise.reject(new Error('timed out'))
+          : Promise.resolve({
+              ok: true,
+              status: 200,
+              json: () => Promise.resolve(tickers),
+            });
+      });
+      global.fetch = fetchMock as unknown as typeof fetch;
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    const tickerCalls = () =>
+      fetchMock.mock.calls.filter(([url]) =>
+        (url as string).endsWith('company_tickers.json'),
+      ).length;
+
+    it('should resolve a ticker SEC added after the map expired', async () => {
+      expect(await fetchQuarters('NEW')).toEqual([]);
+
+      tickers[1] = { cik_str: 7, ticker: 'NEW' };
+      jest.setSystemTime(Date.now() + TTL_MS + 1);
+
+      expect(await fetchQuarters('NEW')).not.toHaveLength(0);
+      expect(tickerCalls()).toBe(2);
+    });
+
+    it('should reuse the map within 24 hours', async () => {
+      await fetchQuarters();
+      jest.setSystemTime(Date.now() + TTL_MS - 1);
+      await fetchQuarters();
+
+      expect(tickerCalls()).toBe(1);
+    });
+
+    it('should keep serving the previous map when an expired refresh fails', async () => {
+      await fetchQuarters();
+      jest.setSystemTime(Date.now() + TTL_MS + 1);
+      failTickers = true;
+
+      await expect(fetchQuarters()).resolves.not.toHaveLength(0);
+      failTickers = false;
+      await expect(fetchQuarters()).resolves.not.toHaveLength(0);
+
+      expect(tickerCalls()).toBe(3);
+    });
+
+    it('should share one refresh between concurrent requests after expiry', async () => {
+      tickers[1] = { cik_str: 7, ticker: 'OTHER' };
+      await fetchQuarters();
+      jest.setSystemTime(Date.now() + TTL_MS + 1);
+
+      await Promise.all([fetchQuarters('TEST'), fetchQuarters('OTHER')]);
+
+      expect(tickerCalls()).toBe(2);
+    });
+  });
+
   describe('stock splits', () => {
     const epsByLabel = async () =>
       Object.fromEntries(
