@@ -15,12 +15,15 @@ npm ci
 # Build all apps
 npm run build
 
-# Run all apps in dev mode (requires Docker Desktop running — starts Postgres, runs migrations, then backend + frontend)
+# Run all apps in dev mode (runs migrations, then backend + frontend; start Postgres first with npm run db:up --workspace=backend)
 npm run dev
 
 # Run backend only / frontend only (do NOT bring up Postgres or run migrations)
 npm run dev:backend
 npm run dev:frontend
+
+# Start the local Postgres container
+npm run db:up --workspace=backend
 
 # Stop the local Postgres container
 npm run db:down --workspace=backend
@@ -66,7 +69,7 @@ npx tsc --noEmit && npm run lint && npm run test
 
 - PostgreSQL with `db-migrate` (SQL migrations in `apps/backend/migrations/sqls/`)
 - UUID primary keys; event sourcing: `positions` + `position_events` tables
-- Local dev runs Postgres in Docker via `apps/backend/docker-compose.yml` (port 5432, db `blue_star_db`). `npm run dev` brings it up automatically; `npm run dev:backend`/`dev:frontend` do not.
+- Local dev runs Postgres in Docker via `apps/backend/docker-compose.yml` (port 5432, db `blue_star_db`). Start it with `npm run db:up --workspace=backend`; none of the dev scripts start it.
 
 ### Deployment
 
