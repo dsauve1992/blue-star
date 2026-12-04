@@ -115,10 +115,29 @@ export class ResearchPotentHitsUseCase {
       }
     }
 
-    const researched = new Set(research.map((item) => item.symbol));
-    const missingSymbols = subjects
-      .map((subject) => subject.symbol)
-      .filter((symbol) => !researched.has(symbol));
+    const unresearched = () => {
+      const researched = new Set(research.map((item) => item.symbol));
+      return subjects.filter((subject) => !researched.has(subject.symbol));
+    };
+
+    if (error === null && unresearched().length > 0) {
+      try {
+        const retry = await this.researcher.research(
+          scan.sessionDate,
+          unresearched(),
+        );
+        research.push(...retry.research);
+        usage = addUsage(usage, retry.usage);
+      } catch (retryError: unknown) {
+        if (retryError instanceof HitResearchBatchError) {
+          usage = addUsage(usage, retryError.usage);
+          research.push(...retryError.research);
+        }
+        error = retryError instanceof Error ? retryError.message : 'Unknown';
+      }
+    }
+
+    const missingSymbols = unresearched().map((subject) => subject.symbol);
     const succeeded = error === null && missingSymbols.length === 0;
 
     await this.researchRepository.saveRun(research, {
