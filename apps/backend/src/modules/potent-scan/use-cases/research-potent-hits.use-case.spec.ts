@@ -289,6 +289,27 @@ describe('ResearchPotentHitsUseCase', () => {
     expect(run.error).toBe('Anthropic API overloaded');
   });
 
+  it('should keep the research and tokens paid for before a retry failure and report the error', async () => {
+    researcher.skipFirstAttempt.add('BBB');
+    researcher.failOnBatch = 2;
+
+    await expect(useCase.execute({ sessionDate: SESSION })).rejects.toThrow(
+      'Anthropic API overloaded',
+    );
+
+    const [research, run] = researchRepository.saveRun.mock.calls[0];
+    expect(research).toEqual([researchFor('AAA'), researchFor('BBB')]);
+    expect(run.status).toBe('failed');
+    expect(run.missingSymbols).toEqual([]);
+    expect(run.usage).toEqual({
+      inputTokens: 2000,
+      outputTokens: 400,
+      webSearchRequests: 2,
+      costUsd: 0.012,
+    });
+    expect(run.error).toBe('Anthropic API overloaded');
+  });
+
   it('should record the headline fetch errors on the run', async () => {
     scanRepository.findBySessionDate.mockResolvedValue(
       scanWith(['AAA', 'ERR']),
