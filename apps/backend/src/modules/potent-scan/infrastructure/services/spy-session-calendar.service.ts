@@ -6,14 +6,15 @@ import { DateRange } from '../../../../shared/value-objects/date-range';
 import {
   getMarketDateKey,
   MARKET_TIMEZONE,
+  minuteOfDay,
+  REGULAR_SESSION_CLOSE,
+  REGULAR_SESSION_OPEN,
 } from '../../../../shared/utils/market-clock';
 import { SessionCalendar } from '../../domain/services/session-calendar.service';
 import { SessionDate } from '../../domain/value-objects/session-date';
 import { StateError } from '../../domain/domain-errors';
 
 const LOOKBACK_DAYS = 10;
-const MARKET_OPEN_MINUTE = 9 * 60 + 30;
-const MARKET_CLOSE_MINUTE = 16 * 60;
 const SATURDAY = 6;
 
 @Injectable()
@@ -47,10 +48,10 @@ export class SpySessionCalendar implements SessionCalendar {
 }
 
 function isDuringRegularHours(marketNow: DateTime): boolean {
-  const minuteOfDay = marketNow.hour * 60 + marketNow.minute;
+  const nowMinute = minuteOfDay(marketNow);
   return (
     marketNow.weekday < SATURDAY &&
-    minuteOfDay >= MARKET_OPEN_MINUTE &&
-    minuteOfDay < MARKET_CLOSE_MINUTE
+    nowMinute >= minuteOfDay(REGULAR_SESSION_OPEN) &&
+    nowMinute < minuteOfDay(REGULAR_SESSION_CLOSE)
   );
 }
