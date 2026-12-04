@@ -105,6 +105,7 @@ describe('ProposeClustersUseCase', () => {
       replacePending: jest.fn().mockResolvedValue(undefined),
       recordRun: jest.fn().mockResolvedValue(undefined),
       saveDecision: jest.fn(),
+      saveAcceptance: jest.fn(),
       findById: jest.fn(),
       findByScanDate: jest.fn(),
       findLatestSucceededRun: jest.fn(),

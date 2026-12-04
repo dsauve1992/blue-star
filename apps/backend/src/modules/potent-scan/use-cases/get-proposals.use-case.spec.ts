@@ -32,6 +32,7 @@ describe('GetProposalsUseCase', () => {
       replacePending: jest.fn(),
       recordRun: jest.fn(),
       saveDecision: jest.fn(),
+      saveAcceptance: jest.fn(),
       findById: jest.fn(),
       findByScanDate: jest.fn().mockResolvedValue([
         proposal({

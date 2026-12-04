@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { DatabaseService } from '../../../../config/database.service';
+import { writeCluster } from './cluster.repository';
 import { ProposalRepository } from '../../domain/repositories/proposal.repository.interface';
+import { Cluster } from '../../domain/entities/cluster';
 import {
   Proposal,
   ProposalContent,
@@ -95,6 +97,32 @@ export class ProposalRepositoryImpl implements ProposalRepository {
       ],
     );
     return result.rows.length === 1;
+  }
+
+  async saveAcceptance(
+    proposal: Proposal,
+    clusters: Cluster[],
+  ): Promise<boolean> {
+    return this.databaseService.transaction(async (client) => {
+      const result = await client.query(
+        `UPDATE potent_proposals
+         SET status = $2, applied_alternative = $3, cluster_ids = $4, decided_at = $5
+         WHERE id = $1 AND status = 'pending'
+         RETURNING id`,
+        [
+          proposal.id.value,
+          proposal.status,
+          proposal.appliedAlternative,
+          proposal.clusterIds.map((id) => id.value),
+          proposal.decidedAt,
+        ],
+      );
+      if (result.rows.length !== 1) return false;
+      for (const cluster of clusters) {
+        await writeCluster(client, cluster);
+      }
+      return true;
+    });
   }
 
   async findById(id: ProposalId): Promise<Proposal | null> {
