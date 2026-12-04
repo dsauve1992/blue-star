@@ -185,7 +185,7 @@ export function NewClusterProposalCard({
             {proposal.description}
           </p>
         )}
-        <dl className="grid gap-x-3 gap-y-1 text-sm md:grid-cols-[auto_minmax(0,1fr)]">
+        <dl className="grid grid-cols-1 gap-x-3 gap-y-1 text-sm md:grid-cols-[auto_minmax(0,1fr)]">
           <dt className="text-slate-500 dark:text-slate-400">Catalyst</dt>
           <dd className="text-slate-900 dark:text-slate-100">
             {proposal.sharedCatalyst}

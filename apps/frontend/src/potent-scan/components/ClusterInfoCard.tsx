@@ -6,7 +6,7 @@ import { SourceLink } from "./SourceLink";
 export function ClusterInfoCard({ cluster }: { cluster: ClusterDetail }) {
   return (
     <Card className="p-6">
-      <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[max-content_minmax(0,1fr)]">
+      <dl className="grid grid-cols-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-[max-content_minmax(0,1fr)]">
         <dt className="text-slate-500 dark:text-slate-400">Catalyst</dt>
         <dd className="text-slate-900 dark:text-slate-100">
           {cluster.sharedCatalyst ?? "—"}
