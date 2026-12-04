@@ -266,4 +266,54 @@ describe('CachedMarketDataService', () => {
 
     expect(marketDataService.getHistoricalData).toHaveBeenCalledTimes(1);
   });
+
+  describe('daily cache end completeness', () => {
+    const symbol = Symbol.of('SPY');
+
+    function requestDaily(
+      newestCachedBar: string,
+      endDate: string,
+    ): Promise<unknown> {
+      jest.setSystemTime(new Date(endDate));
+      const dateRange = DateRange.of(
+        new Date('2026-11-01T00:00:00.000Z'),
+        new Date(endDate),
+      );
+      cacheRepository.findBySymbolAndDateRange.mockResolvedValue([
+        point('2026-11-01T00:00:00.000Z', 100),
+        point(newestCachedBar, 101),
+      ]);
+      marketDataService.getHistoricalData.mockResolvedValue(
+        historicalData(symbol, dateRange, [point(endDate, 102)]),
+      );
+      return service.getHistoricalData(symbol, dateRange, '1d');
+    }
+
+    it('should re-fetch when the close after the newest cached bar has passed', async () => {
+      await requestDaily(
+        '2026-11-23T00:00:00.000Z',
+        '2026-11-24T22:50:00.000Z',
+      );
+
+      expect(marketDataService.getHistoricalData).toHaveBeenCalledTimes(1);
+    });
+
+    it('should not re-fetch before the next close when the newest bar is the last close', async () => {
+      await requestDaily(
+        '2026-11-23T00:00:00.000Z',
+        '2026-11-24T13:00:00.000Z',
+      );
+
+      expect(marketDataService.getHistoricalData).not.toHaveBeenCalled();
+    });
+
+    it('should not re-fetch on a weekend when the newest bar is Friday', async () => {
+      await requestDaily(
+        '2026-11-27T00:00:00.000Z',
+        '2026-11-29T15:00:00.000Z',
+      );
+
+      expect(marketDataService.getHistoricalData).not.toHaveBeenCalled();
+    });
+  });
 });
