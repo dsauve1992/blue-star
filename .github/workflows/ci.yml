@@ -128,6 +128,17 @@ jobs:
       - name: Build frontend image
         run: docker build -f apps/frontend/Dockerfile -t blue-star-frontend:ci .
 
+      - name: Boot frontend and check routing and cache headers
+        run: |
+          docker run -d --name frontend -p 8080:80 blue-star-frontend:ci
+          trap 'docker logs frontend' ERR
+          for i in $(seq 1 15); do curl -sf http://127.0.0.1:8080/ >/dev/null && break; sleep 1; done
+          docker exec frontend nginx -t
+          curl -sfD - -o /dev/null http://127.0.0.1:8080/ | grep -i '^cache-control: no-cache'
+          curl -sfD - -o /dev/null http://127.0.0.1:8080/positions/some-id | grep -i '^cache-control: no-cache'
+          asset=$(docker exec frontend sh -c 'ls /usr/share/nginx/html/assets/*.js | head -1 | xargs basename')
+          curl -sfD - -o /dev/null "http://127.0.0.1:8080/assets/$asset" | grep -i 'immutable'
+
   backend-image-smoke:
     name: Backend Image Smoke
     runs-on: ubuntu-latest
