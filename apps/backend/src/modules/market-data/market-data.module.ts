@@ -4,7 +4,6 @@ import { MarketDataApiMapper } from './api/market-data-api.mapper';
 import { GetHistoricalDataUseCase } from './use-cases/get-historical-data.use-case';
 import { GetCachedHistoricalDataUseCase } from './use-cases/get-cached-historical-data.use-case';
 import { GetChartDataUseCase } from './use-cases/get-chart-data.use-case';
-import { GetIntradayDataUseCase } from './use-cases/get-intraday-data.use-case';
 import { YahooMarketDataService } from './infrastructure/services/yahoo-market-data.service';
 import { FinancialModelingPrepCompanyProfileService } from './infrastructure/services/financial-modeling-prep-company-profile.service';
 import { YahooChartDataService } from './infrastructure/services/yahoo-chart-data.service';
@@ -53,7 +52,6 @@ export { PricePoint } from './domain/value-objects/price-point';
     GetCachedHistoricalDataUseCase,
     GetCompanyProfileUseCase,
     GetChartDataUseCase,
-    GetIntradayDataUseCase,
   ],
   exports: [GetHistoricalDataUseCase, GetCachedHistoricalDataUseCase],
 })
