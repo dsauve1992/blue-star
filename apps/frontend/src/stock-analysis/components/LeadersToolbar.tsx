@@ -8,6 +8,7 @@ import {
   LEADER_GROUP_BY_OPTIONS,
   type LeaderGroupBy,
 } from "../hooks/use-leader-groups";
+import { Badge } from "src/global/design-system";
 import { SELECT_CHEVRON_STYLE } from "./select-chevron-style";
 import { formatScanDate } from "../utils/format-scan-date";
 
@@ -23,6 +24,7 @@ interface LeadersToolbarProps {
   sortKey: LeaderSortKey;
   onSortChange: (sortKey: LeaderSortKey) => void;
   isRefreshing: boolean;
+  isScanStale: boolean;
   onRefresh: () => void;
 }
 
@@ -33,6 +35,7 @@ export function LeadersToolbar({
   sortKey,
   onSortChange,
   isRefreshing,
+  isScanStale,
   onRefresh,
 }: LeadersToolbarProps) {
   return (
@@ -61,10 +64,19 @@ export function LeadersToolbar({
             <dd className="text-purple-300">{data.consolidatingCount}</dd>
           </div>
           {data.scanDate && (
-            <div className="flex gap-1">
+            <div className="flex items-baseline gap-1">
               <dt className="text-slate-400">Scan</dt>
               <dd className="whitespace-nowrap text-slate-300">
                 {formatScanDate(data.scanDate)}
+                {isScanStale && (
+                  <Badge
+                    variant="default"
+                    className="ml-1.5 bg-amber-500/20 text-amber-300 border-amber-500/30 dark:bg-amber-500/20 dark:text-amber-300"
+                    title={`No leader scan since ${formatScanDate(data.scanDate)}; the nightly run may have failed. These leaders are not current.`}
+                  >
+                    Stale
+                  </Badge>
+                )}
               </dd>
             </div>
           )}
