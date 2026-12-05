@@ -1,10 +1,4 @@
-import {
-  BadRequestException,
-  Controller,
-  Get,
-  Logger,
-  Param,
-} from '@nestjs/common';
+import { BadRequestException, Controller, Get, Param } from '@nestjs/common';
 import { Symbol } from '../../../shared/value-objects/symbol';
 import { GetOrFetchStockClassificationUseCase } from '../use-cases/get-or-fetch-stock-classification.use-case';
 
@@ -15,8 +9,6 @@ export interface GetStockClassificationApiResponseDto {
 
 @Controller('stock-classification')
 export class StockClassificationController {
-  private readonly logger = new Logger(StockClassificationController.name);
-
   constructor(
     private readonly getOrFetchClassification: GetOrFetchStockClassificationUseCase,
   ) {}
@@ -34,19 +26,12 @@ export class StockClassificationController {
       );
     }
 
-    try {
-      const classification = await this.getOrFetchClassification.execute(
-        symbol.value,
-      );
-      return {
-        symbol: symbol.value,
-        industryGroup: classification.industryGroup,
-      };
-    } catch (error) {
-      this.logger.warn(
-        `Failed to classify ${symbol.value}: ${error instanceof Error ? error.message : String(error)}`,
-      );
-      return { symbol: symbol.value, industryGroup: null };
-    }
+    const classification = await this.getOrFetchClassification.execute(
+      symbol.value,
+    );
+    return {
+      symbol: symbol.value,
+      industryGroup: classification.industryGroup,
+    };
   }
 }
