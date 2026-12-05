@@ -39,7 +39,6 @@ export default function MomentumLeaders() {
   const { groups, orderedLeaders } = useLeaderGroups(
     sortedLeaders,
     groupBy,
-    rsBySymbol,
     industryGroupStatuses,
   );
   const { selectedTicker, setSelectedTicker } = useLeaderSelection(
