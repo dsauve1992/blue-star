@@ -248,7 +248,11 @@ export function MarketBreadthChart({ sessions }: MarketBreadthChartProps) {
       },
       leftPriceScale: { visible: false },
       rightPriceScale: { visible: true, borderColor: "rgba(51,65,85,0.5)" },
-      timeScale: { borderColor: "rgba(51,65,85,0.5)", timeVisible: false },
+      timeScale: {
+        borderColor: "rgba(51,65,85,0.5)",
+        timeVisible: false,
+        lockVisibleTimeRangeOnResize: true,
+      },
       autoSize: true,
     });
     chartRef.current = chart;
