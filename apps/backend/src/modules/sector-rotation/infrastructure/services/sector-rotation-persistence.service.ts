@@ -31,7 +31,7 @@ export class SectorRotationPersistenceServiceImpl
     private readonly writeRepository: SectorRotationDataWriteRepository,
   ) {}
 
-  async initializeLast52Weeks(universe: RotationUniverse): Promise<void> {
+  async initializeLast52Weeks(universe: RotationUniverse): Promise<string[]> {
     const endDate = WeekUtils.getMostRecentFriday(new Date());
     const startDate = new Date(endDate);
     startDate.setDate(startDate.getDate() - 52 * 7);
@@ -49,9 +49,12 @@ export class SectorRotationPersistenceServiceImpl
     );
 
     await this.writeRepository.saveMany(universe.id, result.dataPoints);
+    return result.skippedMembers;
   }
 
-  async computeAndSaveIncremental(universe: RotationUniverse): Promise<void> {
+  async computeAndSaveIncremental(
+    universe: RotationUniverse,
+  ): Promise<string[]> {
     const latestBySymbol = new Map(
       await Promise.all(
         universe.members.map(
@@ -71,8 +74,7 @@ export class SectorRotationPersistenceServiceImpl
     );
 
     if (memberLatestDates.length === 0) {
-      await this.initializeLast52Weeks(universe);
-      return;
+      return this.initializeLast52Weeks(universe);
     }
 
     const lastFriday = WeekUtils.getMostRecentFriday(new Date());
@@ -89,7 +91,7 @@ export class SectorRotationPersistenceServiceImpl
     );
 
     if (daysSinceBaseline < 5) {
-      return;
+      return [];
     }
 
     const requiredLookbackWeeks = Math.max(
@@ -125,6 +127,8 @@ export class SectorRotationPersistenceServiceImpl
     if (newDataPoints.length > 0) {
       await this.writeRepository.saveMany(universe.id, newDataPoints);
     }
+
+    return result.skippedMembers;
   }
 
   async getOrCompute(

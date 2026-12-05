@@ -93,13 +93,20 @@ describe('SectorRotationPersistenceServiceImpl', () => {
           makePoint('2024-08-19T00:00:00.000Z', 'XLF', 95, 95),
         ];
         calculation.calculate.mockResolvedValue(
-          SectorRotationResult.of(expectedStart, expectedEnd, dataPoints, [
-            'XLK',
-            'XLF',
-          ]),
+          SectorRotationResult.of(
+            expectedStart,
+            expectedEnd,
+            dataPoints,
+            ['XLK', 'XLF'],
+            ['XLE'],
+          ),
         );
 
-        await service.initializeLast52Weeks(TECH_AND_FIN_UNIVERSE);
+        const skipped = await service.initializeLast52Weeks(
+          TECH_AND_FIN_UNIVERSE,
+        );
+
+        expect(skipped).toEqual(['XLE']);
 
         expect(calculation.calculate).toHaveBeenCalledTimes(1);
         const [universe, dateRange, params] =
@@ -160,12 +167,18 @@ describe('SectorRotationPersistenceServiceImpl', () => {
               makePoint(`${date}T00:00:00.000Z`, symbol),
             ),
             ['XLK', 'XLF'],
+            ['XLU'],
           ),
         );
 
-        await service.computeAndSaveIncremental(TECH_AND_FIN_UNIVERSE);
+        const skipped = await service.computeAndSaveIncremental(
+          TECH_AND_FIN_UNIVERSE,
+        );
 
-        return WeekUtils.getMostRecentFriday(new Date());
+        return {
+          lastFriday: WeekUtils.getMostRecentFriday(new Date()),
+          skipped,
+        };
       } finally {
         jest.useRealTimers();
       }
@@ -272,7 +285,10 @@ describe('SectorRotationPersistenceServiceImpl', () => {
         calculates = true,
         expectedStart,
       }) => {
-        const lastFriday = await runOnSaturday(latestBySymbol, points);
+        const { lastFriday, skipped } = await runOnSaturday(
+          latestBySymbol,
+          points,
+        );
 
         expect(readRepo.findLatestDateBySector).toHaveBeenCalledWith(
           UNIVERSE_ID,
@@ -284,6 +300,7 @@ describe('SectorRotationPersistenceServiceImpl', () => {
         );
         expect(savedKeys().sort()).toEqual([...expectedSaved].sort());
         expect(calculation.calculate).toHaveBeenCalledTimes(calculates ? 1 : 0);
+        expect(skipped).toEqual(calculates ? ['XLU'] : []);
         if (expectedStart) {
           const [, dateRange] = calculation.calculate.mock.calls[0];
           expect(dateRange.startDate.getTime()).toBe(
