@@ -477,6 +477,7 @@ export function SectorRotationRRGChart({
       </div>
       <ReactECharts
         option={option}
+        replaceMerge={["series"]}
         style={{
           height: `${isCompact ? COMPACT_CHART_HEIGHT : CHART_HEIGHT}px`,
           width: "100%",
