@@ -23,8 +23,9 @@ import { IndustryGroupMemberDetail } from "../components/IndustryGroupMemberDeta
 import { formatScanDate } from "../utils/format-scan-date";
 
 // Industry-group RS ratings are keyed only by symbol; we don't track the
-// listing exchange. Yahoo (the wired chart-data service) ignores it for
-// candle fetches; it only affects the TradingView deep-link target.
+// listing exchange. Yahoo (the wired chart-data service) only reads it to
+// suffix TSX/TSXV symbols, so NASDAQ is harmless for candle fetches; it
+// otherwise affects the TradingView deep-link target.
 const DEFAULT_EXCHANGE = "NASDAQ";
 
 const GRID_QUADRANT_LOOKBACK_DAYS = 300;
