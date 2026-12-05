@@ -90,6 +90,14 @@ describe('Cluster mutation use cases', () => {
     );
   });
 
+  it('should check the bars before loading the cluster so the save follows the load closely', async () => {
+    await addMember.execute({ clusterId, ticker: Symbol.of('CCC') });
+
+    expect(bars.dailyBarsSince.mock.invocationCallOrder[0]).toBeLessThan(
+      repository.findById.mock.invocationCallOrder[0],
+    );
+  });
+
   it('should refuse a ticker with no recent daily bars', async () => {
     bars.dailyBarsSince.mockResolvedValue([]);
 

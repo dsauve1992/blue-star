@@ -25,11 +25,11 @@ export class AddClusterMemberUseCase {
   ) {}
 
   async execute(request: AddClusterMemberRequestDto): Promise<void> {
+    await this.assertHasRecentBars(request.ticker);
     const cluster = await this.repository.findById(request.clusterId);
     if (!cluster) {
       throw new NotFoundError(`Cluster ${request.clusterId.value} not found`);
     }
-    await this.assertHasRecentBars(request.ticker);
     cluster.addMember({
       ticker: request.ticker,
       reason: null,
