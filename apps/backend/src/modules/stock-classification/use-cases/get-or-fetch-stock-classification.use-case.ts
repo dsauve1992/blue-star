@@ -4,7 +4,11 @@ import {
   STOCK_CLASSIFIER_SERVICE,
 } from '../constants/tokens';
 import type { StockClassificationRepository } from '../domain/repositories/stock-classification.repository.interface';
-import type { StockClassifierService } from '../domain/services/stock-classifier.service';
+import {
+  CLASSIFIABLE_TICKER,
+  type StockClassifierService,
+} from '../domain/services/stock-classifier.service';
+import { InvariantError } from '../domain/domain-errors';
 import { StockClassification } from '../domain/entities/stock-classification.entity';
 import { mapIndustryKeyToGroup } from '../infrastructure/industry-key-to-group.map';
 
@@ -25,6 +29,9 @@ export class GetOrFetchStockClassificationUseCase {
 
   async execute(ticker: string): Promise<StockClassification> {
     const normalized = ticker.trim().toUpperCase();
+    if (!CLASSIFIABLE_TICKER.test(normalized)) {
+      throw new InvariantError(`Invalid ticker for classification: ${ticker}`);
+    }
     const cached = await this.repository.findByTicker(normalized);
     if (cached?.industryGroup) {
       return cached;
