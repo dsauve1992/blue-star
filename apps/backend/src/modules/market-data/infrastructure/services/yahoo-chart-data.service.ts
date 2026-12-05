@@ -23,6 +23,11 @@ const CHART_TO_YAHOO_INTERVAL: Record<ChartInterval, Interval> = {
   M: '1mo',
 };
 
+const YAHOO_SUFFIX_BY_EXCHANGE = new Map<string, string>([
+  ['TSX', '.TO'],
+  ['TSXV', '.V'],
+]);
+
 const SESSION_MINUTES = 390;
 const NON_TRADING_DAYS_MARGIN = 4;
 
@@ -75,7 +80,8 @@ export class YahooChartDataService implements ChartDataService {
     const startDate = new Date();
     startDate.setDate(startDate.getDate() - daysBack);
 
-    const symbolVO = Symbol.of(symbol);
+    const yahooSuffix = YAHOO_SUFFIX_BY_EXCHANGE.get(exchange) ?? '';
+    const symbolVO = Symbol.of(`${symbol}${yahooSuffix}`);
     const dateRange = DateRange.of(startDate, endDate);
 
     const historicalData = await this.marketDataService.getHistoricalData(

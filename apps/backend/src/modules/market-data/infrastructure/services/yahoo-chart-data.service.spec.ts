@@ -57,6 +57,24 @@ describe('YahooChartDataService', () => {
     },
   );
 
+  it.each([
+    ['L', 'TSX', 'L.TO'],
+    ['X', 'TSXV', 'X.V'],
+    ['L', 'NYSE', 'L'],
+    ['AAPL', 'NASDAQ', 'AAPL'],
+    ['^SP500-4530', 'INDEX', '^SP500-4530'],
+  ])(
+    'requests %s on %s from the data provider as %s',
+    async (symbol, exchange, requestedSymbol) => {
+      const result = await service.getChartData(symbol, exchange, 'D', 10);
+
+      expect(marketDataService.getHistoricalData.mock.calls[0][0].value).toBe(
+        requestedSymbol,
+      );
+      expect(result).toMatchObject({ symbol, exchange });
+    },
+  );
+
   describe('on a Monday before the open', () => {
     const REGULAR_SESSION_5M_BARS = 78;
 
