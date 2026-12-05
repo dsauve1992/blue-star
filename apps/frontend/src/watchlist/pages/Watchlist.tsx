@@ -54,6 +54,7 @@ export default function Watchlist() {
     setSelectedWatchlistId,
     selectedTicker,
     setSelectedTicker,
+    selectTickerWhenListed,
     selectedWatchlist,
     tickers,
   } = useWatchlistSelection({ data });
@@ -236,8 +237,9 @@ export default function Watchlist() {
         watchlistId: selectedWatchlistId,
         request: { ticker },
       });
+      selectTickerWhenListed(selectedWatchlistId, ticker.trim().toUpperCase());
     },
-    [selectedWatchlistId, addTickerToWatchlist],
+    [selectedWatchlistId, addTickerToWatchlist, selectTickerWhenListed],
   );
 
   const moveTickerBetween = useCallback(

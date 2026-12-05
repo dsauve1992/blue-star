@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 import { Bookmark, ChevronUp, ChevronDown } from "lucide-react";
 import { LoadingSpinner } from "src/global/design-system";
 import { Alert, AlertDescription } from "src/global/design-system";
@@ -95,6 +95,14 @@ export function TickerSidebar({
     },
     [onTickerSelect, tickerRefs, listContainerRef],
   );
+
+  useEffect(() => {
+    if (!selectedTicker) return;
+    tickerRefs.current.get(selectedTicker)?.scrollIntoView({
+      behavior: "smooth",
+      block: "nearest",
+    });
+  }, [selectedTicker, rsData, tickerRefs]);
 
   const navigateTicker = (direction: "up" | "down") => {
     if (tickers.length === 0) return;
