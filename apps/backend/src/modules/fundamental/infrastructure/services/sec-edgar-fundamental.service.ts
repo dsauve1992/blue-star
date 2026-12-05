@@ -164,7 +164,7 @@ export class SecEdgarFundamentalService implements FundamentalService {
     const concepts = await this.loadConcepts(ticker);
     if (!concepts) return [];
 
-    const eps = this.periodValues(concepts, EPS_CONCEPTS, 'USD/shares');
+    const eps = this.periodValues(concepts, EPS_CONCEPTS, 'USD/shares', true);
     const netIncome = this.periodValues(concepts, NET_INCOME_CONCEPTS, 'USD');
     const equity = this.instantValues(concepts, EQUITY_CONCEPTS, 'USD');
     const comparableEps = this.comparableAnnualEps(concepts);

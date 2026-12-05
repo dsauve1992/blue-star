@@ -466,6 +466,33 @@ describe('SecEdgarFundamentalService', () => {
       ]);
     });
 
+    it('should restate annual EPS filed before a stock split onto the post-split share base', async () => {
+      mockSec(
+        annualFacts([
+          { fiscalYear: 2021, eps: { 2020: 31.1, 2021: 33.44 } },
+          { fiscalYear: 2022, eps: { 2020: 31.1, 2021: 33.44, 2022: 38.47 } },
+          { fiscalYear: 2023, eps: { 2021: 33.44, 2022: 38.47, 2023: 40.66 } },
+          {
+            fiscalYear: 2024,
+            eps: { 2022: 2.5647, 2023: 2.7107, 2024: 2.97 },
+          },
+        ]),
+      );
+
+      const years = await fetchYears(4);
+
+      expect(years.map((y) => y.fiscalYear)).toEqual([
+        '2024',
+        '2023',
+        '2022',
+        '2021',
+      ]);
+      expect(years[0].eps).toBeCloseTo(2.97);
+      expect(years[1].eps).toBeCloseTo(2.711);
+      expect(years[2].eps).toBeCloseTo(2.565);
+      expect(years[3].eps).toBeCloseTo(2.229);
+    });
+
     it('should only pair a fiscal year with the one immediately before it', async () => {
       mockSec(annualFacts([{ fiscalYear: 2024, eps: { 2024: 3, 2022: 1 } }]));
 
