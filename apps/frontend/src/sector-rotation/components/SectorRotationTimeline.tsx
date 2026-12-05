@@ -85,6 +85,7 @@ export function SectorRotationTimeline({
 }: SectorRotationTimelineProps) {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const [isScrolledSideways, setIsScrolledSideways] = useState(false);
+  const [revealedSymbol, setRevealedSymbol] = useState<string | null>(null);
   const stickyColumnShadow = isScrolledSideways
     ? STICKY_COLUMN_EDGE_SHADOW
     : "";
@@ -143,7 +144,7 @@ export function SectorRotationTimeline({
             <thead>
               <tr>
                 <th
-                  className={`sticky left-0 z-10 bg-white dark:bg-slate-800 border-t border-b border-l border-r border-border p-2 text-left text-sm font-medium ${stickyColumnShadow}`}
+                  className={`sticky left-0 z-10 bg-white dark:bg-slate-800 border-t border-b border-l border-r border-border px-1 py-2 sm:px-2 text-left text-sm font-medium ${stickyColumnShadow}`}
                 >
                   Sector
                 </th>
@@ -179,12 +180,17 @@ export function SectorRotationTimeline({
               {sectorSymbols.map((symbol) => {
                 const isEnabled = enabledSectors.has(symbol);
                 const isLastEnabled = isEnabled && enabledSectors.size === 1;
+                const sectorName = sectorNames[symbol];
+                const fullLabel = sectorName
+                  ? `${sectorName} (${symbol})`
+                  : symbol;
+                const isRevealed = revealedSymbol === symbol;
                 return (
                   <tr key={symbol} className={!isEnabled ? "opacity-40" : ""}>
                     <td
-                      className={`sticky left-0 z-10 bg-white dark:bg-slate-800 border-b border-l border-r border-border p-2 text-sm font-medium ${stickyColumnShadow}`}
+                      className={`sticky left-0 z-10 bg-white dark:bg-slate-800 border-b border-l border-r border-border px-1 py-2 sm:px-2 text-sm font-medium ${stickyColumnShadow}`}
                     >
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-1.5 sm:gap-2">
                         <input
                           type="checkbox"
                           checked={isEnabled}
@@ -196,14 +202,27 @@ export function SectorRotationTimeline({
                               : undefined
                           }
                           className="w-4 h-4 cursor-pointer disabled:cursor-not-allowed"
-                          aria-label={`Toggle ${symbol} sector`}
+                          aria-label={`Toggle ${fullLabel}`}
                         />
-                        <span>
-                          {sectorNames[symbol]
-                            ? `${sectorNames[symbol]} (${symbol})`
-                            : symbol}
+                        <button
+                          type="button"
+                          aria-expanded={isRevealed}
+                          onClick={() =>
+                            setRevealedSymbol(isRevealed ? null : symbol)
+                          }
+                          className="-my-1.5 border-0 bg-transparent py-1.5 text-left sm:hidden"
+                        >
+                          {symbol}
+                        </button>
+                        <span title={fullLabel} className="hidden sm:inline">
+                          {fullLabel}
                         </span>
                       </div>
+                      {isRevealed && sectorName && (
+                        <span className="block w-0 min-w-full break-words hyphens-auto pt-1 text-xs sm:hidden">
+                          {sectorName}
+                        </span>
+                      )}
                     </td>
                     {uniqueDates.map((date) => {
                       const point = dataPoints.find(
@@ -215,7 +234,7 @@ export function SectorRotationTimeline({
                         <td
                           key={`${symbol}-${date}`}
                           className={`border-b border-r border-border p-1 text-center text-xs ${style.color}`}
-                          title={`${sectorNames[symbol] ? `${sectorNames[symbol]} (${symbol})` : symbol} - ${formatDisplayDate(parseLocalDate(date))}: ${quadrant}`}
+                          title={`${fullLabel} - ${formatDisplayDate(parseLocalDate(date))}: ${quadrant}`}
                         >
                           <span className={`${style.text} font-bold`}>
                             {style.code}
