@@ -1,6 +1,7 @@
 import { useKindeAuth } from '@kinde-oss/kinde-auth-react';
 import { useMarketHealth } from '../hooks/use-market-health';
 import type { MarketHealthStatus } from '../api/market-health.types';
+import { isMarketHealthStale } from '../utils/market-health-staleness';
 
 const barClasses =
   'sticky top-0 z-50 flex h-[var(--app-top-offset)] items-center gap-1.5 whitespace-nowrap px-3 text-xs font-medium';
@@ -30,7 +31,7 @@ function MarketHealthBarPlaceholder() {
 }
 
 function AuthenticatedMarketHealthBar() {
-  const { data, isLoading } = useMarketHealth();
+  const { data, isLoading, dataUpdatedAt } = useMarketHealth();
 
   if (isLoading) {
     return <MarketHealthBarPlaceholder />;
@@ -44,18 +45,23 @@ function AuthenticatedMarketHealthBar() {
     );
   }
 
-  const asOf = new Date(data.computedAt).toLocaleDateString('en-US', {
+  const computedAt = new Date(data.computedAt);
+  const stale = isMarketHealthStale(computedAt, new Date(dataUpdatedAt));
+  const asOf = computedAt.toLocaleDateString('en-US', {
     month: 'short',
     day: 'numeric',
     year: 'numeric',
   });
   const verdict = `SPY trend: ${statusVerdictMap[data.status]}`;
-  const description = statusLabelMap[data.status];
+  const description = stale ? 'stale' : statusLabelMap[data.status];
+  const colorClass = stale
+    ? 'bg-slate-600 text-white'
+    : statusColorMap[data.status];
 
   return (
     <div
       role="status"
-      className={`${barClasses} ${statusColorMap[data.status]} transition-colors duration-300`}
+      className={`${barClasses} ${colorClass} transition-colors duration-300`}
       aria-label={`${verdict} · ${description} · as of ${asOf}`}
     >
       <span className="shrink-0">{verdict}</span>
