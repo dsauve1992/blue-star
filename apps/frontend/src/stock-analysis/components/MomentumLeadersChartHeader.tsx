@@ -3,6 +3,12 @@ import { TrendingUp } from "lucide-react";
 import { Badge } from "src/global/design-system";
 import type { MomentumLeader } from "../api/momentum-leaders.client";
 import { AddToWatchlistButton } from "src/watchlist/components/AddToWatchlistButton";
+import { useLatestSectorStatus } from "src/sector-rotation/hooks/use-latest-sector-status";
+import {
+  getIndustryGroupQuadrant,
+  INDUSTRY_GROUP_UNIVERSE_ID,
+} from "src/sector-rotation/utils/industry-group-utils";
+import { getQuadrantColor } from "src/sector-rotation/utils/sector-utils";
 
 function extractSymbol(ticker: string): string {
   const parts = ticker.split(":");
@@ -23,6 +29,14 @@ export function MomentumLeadersChartHeader({
   selectedLeader,
 }: MomentumLeadersChartHeaderProps) {
   const [logoFailed, setLogoFailed] = useState(false);
+  const { data: industryGroupStatusData } = useLatestSectorStatus(
+    INDUSTRY_GROUP_UNIVERSE_ID,
+  );
+  const industryGroup = selectedLeader?.industryGroup ?? null;
+  const quadrant =
+    industryGroup && industryGroupStatusData?.sectors
+      ? getIndustryGroupQuadrant(industryGroup, industryGroupStatusData.sectors)
+      : null;
 
   // Reset logo failure when ticker changes
   useEffect(() => {
@@ -55,6 +69,25 @@ export function MomentumLeadersChartHeader({
                 </h2>
               </div>
             </div>
+            {selectedLeader?.sector && (
+              <span className="text-xs text-slate-400">
+                {selectedLeader.sector}
+              </span>
+            )}
+            {industryGroup && (
+              <span className="inline-flex items-center gap-1.5">
+                <span className="text-xs text-slate-400">
+                  Group: <span className="text-slate-300">{industryGroup}</span>
+                </span>
+                {quadrant && (
+                  <span
+                    className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium border ${getQuadrantColor(quadrant)}`}
+                  >
+                    {quadrant}
+                  </span>
+                )}
+              </span>
+            )}
             {selectedLeader?.consolidatingDaily && (
               <Badge
                 variant="default"
