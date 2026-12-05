@@ -64,7 +64,7 @@ export function LeadersToolbar({
             <dd className="text-purple-300">{data.consolidatingCount}</dd>
           </div>
           {data.scanDate && (
-            <div className="flex gap-1">
+            <div className="flex items-baseline gap-1">
               <dt className="text-slate-400">Scan</dt>
               <dd className="whitespace-nowrap text-slate-300">
                 {formatScanDate(data.scanDate)}
