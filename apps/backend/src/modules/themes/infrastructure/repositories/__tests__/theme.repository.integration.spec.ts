@@ -116,4 +116,68 @@ describe('ThemeRepository Integration', () => {
     expect(byTicker.has('OLD')).toBe(false);
     expect(byTicker.has('NVDA')).toBe(true);
   });
+
+  describe('findThemesByTickers', () => {
+    let semiconductorsId: string;
+
+    beforeEach(async () => {
+      semiconductorsId = randomUUID();
+      const now = new Date();
+      await repository.saveTheme(
+        ThemeEntity.of({
+          id: semiconductorsId,
+          name: 'AA Semiconductors',
+          createdAt: now,
+          updatedAt: now,
+        }),
+      );
+      await repository.replaceThemeTickers(themeId, [
+        makeTicker(themeId, 'NVDA'),
+      ]);
+      await repository.replaceThemeTickers(semiconductorsId, [
+        makeTicker(semiconductorsId, 'NVDA'),
+      ]);
+    });
+
+    it('maps a ticker in several themes to all of them, ordered by name', async () => {
+      const byTicker = await repository.findThemesByTickers(['NVDA']);
+
+      expect(byTicker.get('NVDA')?.map((t) => t.name)).toEqual([
+        'AA Semiconductors',
+        'AI',
+      ]);
+    });
+
+    it('keys a lower-case request by the upper-case ticker', async () => {
+      const byTicker = await repository.findThemesByTickers(['nvda']);
+
+      expect(byTicker.get('NVDA')).toHaveLength(2);
+    });
+
+    it('omits a requested ticker that belongs to no theme', async () => {
+      const byTicker = await repository.findThemesByTickers(['NVDA', 'TSLA']);
+
+      expect(byTicker.has('NVDA')).toBe(true);
+      expect(byTicker.has('TSLA')).toBe(false);
+    });
+
+    it('returns an empty map for an empty request', async () => {
+      const byTicker = await repository.findThemesByTickers([]);
+
+      expect(byTicker.size).toBe(0);
+    });
+
+    it('keys a ticker stored in lower case by the upper-case ticker', async () => {
+      await repository.replaceThemeTickers(semiconductorsId, [
+        makeTicker(semiconductorsId, 'amd'),
+      ]);
+
+      const byTicker = await repository.findThemesByTickers(['AMD']);
+
+      expect(byTicker.get('AMD')?.map((t) => t.name)).toEqual([
+        'AA Semiconductors',
+      ]);
+      expect(byTicker.has('amd')).toBe(false);
+    });
+  });
 });
