@@ -5,6 +5,8 @@ import { ActivateMonitoringUseCase } from '../use-cases/activate-monitoring.use-
 import { DeactivateMonitoringUseCase } from '../use-cases/deactivate-monitoring.use-case';
 import { GetMonitoringStatusUseCase } from '../use-cases/get-monitoring-status.use-case';
 import { WatchlistMonitoringCronService } from '../infrastructure/services/watchlist-monitoring-cron.service';
+import type { AuthenticatedRequest } from '../../auth/auth.module';
+import { UserId } from '../../../shared/value-objects/user-id';
 
 describe('WatchlistMonitoringController', () => {
   let controller: WatchlistMonitoringController;
@@ -12,7 +14,17 @@ describe('WatchlistMonitoringController', () => {
     Pick<WatchlistMonitoringCronService, 'scanGaps'>
   >;
 
+  let activateUseCase: jest.Mocked<Pick<ActivateMonitoringUseCase, 'execute'>>;
+  let deactivateUseCase: jest.Mocked<
+    Pick<DeactivateMonitoringUseCase, 'execute'>
+  >;
+  const watchlistId = '11111111-1111-4111-8111-111111111111';
+  const userId = UserId.of('user-1');
+  const req: AuthenticatedRequest = { user: { userId } };
+
   beforeEach(async () => {
+    activateUseCase = { execute: jest.fn().mockResolvedValue({}) };
+    deactivateUseCase = { execute: jest.fn().mockResolvedValue({}) };
     cronService = {
       scanGaps: jest.fn().mockResolvedValue(undefined),
     };
@@ -20,10 +32,16 @@ describe('WatchlistMonitoringController', () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [WatchlistMonitoringController],
       providers: [
-        { provide: ActivateMonitoringUseCase, useValue: {} },
-        { provide: DeactivateMonitoringUseCase, useValue: {} },
+        { provide: ActivateMonitoringUseCase, useValue: activateUseCase },
+        { provide: DeactivateMonitoringUseCase, useValue: deactivateUseCase },
         { provide: GetMonitoringStatusUseCase, useValue: {} },
-        { provide: WatchlistMonitoringApiMapper, useValue: {} },
+        {
+          provide: WatchlistMonitoringApiMapper,
+          useValue: {
+            mapActivateMonitoringResponse: jest.fn(),
+            mapDeactivateMonitoringResponse: jest.fn(),
+          },
+        },
         { provide: WatchlistMonitoringCronService, useValue: cronService },
       ],
     }).compile();
@@ -43,6 +61,32 @@ describe('WatchlistMonitoringController', () => {
       cronService.scanGaps.mockRejectedValue(new Error('db down'));
 
       await expect(controller.runGapScan()).rejects.toThrow('db down');
+    });
+  });
+
+  describe('activateMonitoring', () => {
+    it('activates all types when the request has no body', async () => {
+      await controller.activateMonitoring(watchlistId, undefined as never, req);
+
+      expect(activateUseCase.execute).toHaveBeenCalledWith(
+        expect.objectContaining({ type: undefined }),
+        { userId },
+      );
+    });
+  });
+
+  describe('deactivateMonitoring', () => {
+    it('deactivates all types when the request has no body', async () => {
+      await controller.deactivateMonitoring(
+        watchlistId,
+        undefined as never,
+        req,
+      );
+
+      expect(deactivateUseCase.execute).toHaveBeenCalledWith(
+        expect.objectContaining({ type: undefined }),
+        { userId },
+      );
     });
   });
 });
