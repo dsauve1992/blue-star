@@ -23,8 +23,6 @@ const RESPONSE = {
       symbol: 'AAPL',
       is_new: true,
       ticker_full_name: 'NASDAQ:AAPL',
-      sector: 'Tech',
-      industry: 'Hardware',
     },
   ],
   dailyCount: 0,

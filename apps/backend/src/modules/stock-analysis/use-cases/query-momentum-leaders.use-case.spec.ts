@@ -56,8 +56,6 @@ describe('QueryMomentumLeadersUseCase', () => {
       symbol,
       false,
       `${symbol} Inc`,
-      'Technology',
-      null,
     );
 
   const classifications = (industryGroupBySymbol: Record<string, string>) =>

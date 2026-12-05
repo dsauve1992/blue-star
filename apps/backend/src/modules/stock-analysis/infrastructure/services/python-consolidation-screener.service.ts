@@ -10,8 +10,6 @@ interface PythonConsolidationItem {
   symbol: string;
   is_new: boolean;
   ticker_full_name: string;
-  sector?: string;
-  industry?: string;
 }
 
 interface PythonResponse {
@@ -104,8 +102,6 @@ export class PythonConsolidationScreenerService
             isNew: item.is_new,
             tickerFullName: item.ticker_full_name,
             timeframe: 'daily',
-            sector: item.sector,
-            industry: item.industry,
           }),
         ),
         weekly: result.weekly.map((item) =>
@@ -114,8 +110,6 @@ export class PythonConsolidationScreenerService
             isNew: item.is_new,
             tickerFullName: item.ticker_full_name,
             timeframe: 'weekly',
-            sector: item.sector,
-            industry: item.industry,
           }),
         ),
       };
