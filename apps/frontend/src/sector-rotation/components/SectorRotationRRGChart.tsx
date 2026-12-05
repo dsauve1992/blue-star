@@ -33,9 +33,28 @@ export function SectorRotationRRGChart({
   const { theme } = useTheme();
   const isDarkMode = theme === "dark";
   const [chartWidth, setChartWidth] = useState(Infinity);
+  const [focusedSymbol, setFocusedSymbol] = useState<string | null>(null);
   const chartEvents = useMemo(
     () => ({
       rendered: (_: unknown, chart: ECharts) => setChartWidth(chart.getWidth()),
+      mouseover: (params: {
+        seriesType?: string;
+        data?: { sectorSymbol?: unknown };
+      }) => {
+        const sectorSymbol = params.data?.sectorSymbol;
+        if (
+          params.seriesType === "scatter" &&
+          typeof sectorSymbol === "string"
+        ) {
+          setFocusedSymbol(sectorSymbol);
+        }
+      },
+      mouseout: (params: { seriesType?: string }) => {
+        if (params.seriesType === "scatter") {
+          setFocusedSymbol(null);
+        }
+      },
+      globalout: () => setFocusedSymbol(null),
     }),
     [],
   );
@@ -159,6 +178,14 @@ export function SectorRotationRRGChart({
       .filter((d): d is NonNullable<typeof d> => d !== null);
   }, [sectorSymbols, filteredDataPoints, trailWeeks, sectorNames]);
 
+  const activeFocus = useMemo(
+    () =>
+      seriesData.some((d) => d.latestPoint.sectorSymbol === focusedSymbol)
+        ? focusedSymbol
+        : null,
+    [seriesData, focusedSymbol],
+  );
+
   const isCompact = chartWidth < COMPACT_LABEL_WIDTH;
 
   const option = useMemo(
@@ -219,12 +246,19 @@ export function SectorRotationRRGChart({
       series: [
         {
           type: "scatter",
-          data: seriesData.map((d) => ({
-            name: d.name,
-            value: d.value,
-            symbolSize: d.symbolSize,
-            itemStyle: d.itemStyle,
-          })),
+          data: seriesData.map((d) => {
+            const isFaded =
+              activeFocus !== null &&
+              activeFocus !== d.latestPoint.sectorSymbol;
+            return {
+              name: d.name,
+              value: d.value,
+              symbolSize: d.symbolSize,
+              sectorSymbol: d.latestPoint.sectorSymbol,
+              itemStyle: { ...d.itemStyle, opacity: isFaded ? 0.25 : 0.8 },
+              labelLine: { lineStyle: { opacity: isFaded ? 0.25 : 1 } },
+            };
+          }),
           label: {
             show: true,
             position: "right",
@@ -358,24 +392,31 @@ export function SectorRotationRRGChart({
             ],
           },
         },
-        ...seriesData.map((d, index) => ({
-          type: "line",
-          name: `${d.name} trail`,
-          data: d.trail.map((point) => point),
-          smooth: 0.3,
-          lineStyle: {
-            color: getQuadrantColor(d.latestPoint.quadrant),
-            width: 3,
-            opacity: 0.4,
-            type: "dashed",
-          },
-          symbol: "none",
-          z: index + 1,
-          animation: false,
-          tooltip: {
-            show: false,
-          },
-        })),
+        ...seriesData.map((d, index) => {
+          const isFocused = d.latestPoint.sectorSymbol === activeFocus;
+          const color = getQuadrantColor(d.latestPoint.quadrant);
+          return {
+            type: "line",
+            name: `${d.name} trail`,
+            data: d.trail.map((point) => point),
+            smooth: 0.3,
+            lineStyle: {
+              color,
+              width: 3,
+              opacity: isFocused ? 1 : activeFocus ? 0.08 : 0.4,
+              type: isFocused ? "solid" : "dashed",
+            },
+            itemStyle: { color },
+            symbol: isFocused ? "circle" : "none",
+            symbolSize: 5,
+            z: isFocused ? seriesData.length + 1 : index + 1,
+            silent: true,
+            animation: false,
+            tooltip: {
+              show: false,
+            },
+          };
+        }),
       ],
       tooltip: {
         trigger: "item",
@@ -403,7 +444,7 @@ export function SectorRotationRRGChart({
         },
       },
     }),
-    [seriesData, axisRanges, isDarkMode, chartWidth, isCompact],
+    [seriesData, axisRanges, isDarkMode, chartWidth, isCompact, activeFocus],
   );
 
   if (!dataPoints || dataPoints.length === 0) {
