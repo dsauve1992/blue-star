@@ -49,6 +49,24 @@ describe('PythonStockClassifierService', () => {
     expect(run).not.toHaveBeenCalled();
   });
 
+  it('passes a leading-digit ticker as a single argv entry', async () => {
+    run.mockResolvedValue({ stdout: JSON.stringify(RESPONSE), stderr: '' });
+
+    await service.classify('0700.HK');
+
+    expect(run).toHaveBeenCalledWith(['0700.HK'], expect.any(Object));
+  });
+
+  it.each(['-ABC', 'ABCDEFGHIJKLMNOPQ'])(
+    'rejects %s without running the script',
+    async (ticker) => {
+      await expect(service.classify(ticker)).rejects.toThrow(
+        'Invalid ticker for classifier',
+      );
+      expect(run).not.toHaveBeenCalled();
+    },
+  );
+
   it('wraps a script failure', async () => {
     run.mockRejectedValue(new PythonScriptError('exit 1', 1, false, '', 'err'));
 

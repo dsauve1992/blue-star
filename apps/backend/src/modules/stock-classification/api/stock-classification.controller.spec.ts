@@ -4,6 +4,10 @@ import { APP_FILTER } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { DomainErrorFilter } from '../../../common/filters/domain-error.filter';
+import {
+  STOCK_CLASSIFICATION_REPOSITORY,
+  STOCK_CLASSIFIER_SERVICE,
+} from '../constants/tokens';
 import { StockClassification } from '../domain/entities/stock-classification.entity';
 import { GetOrFetchStockClassificationUseCase } from '../use-cases/get-or-fetch-stock-classification.use-case';
 import { StockClassificationController } from './stock-classification.controller';
@@ -74,5 +78,30 @@ describe('StockClassificationController', () => {
   it('rejects an invalid symbol with 400', async () => {
     await request(server()).get('/stock-classification/%20').expect(400);
     expect(classify).not.toHaveBeenCalled();
+  });
+
+  it('answers 400 for a Symbol-valid ticker the classifier cannot take, without calling it', async () => {
+    const classifier = { classify: jest.fn() };
+    const moduleRef = await Test.createTestingModule({
+      controllers: [StockClassificationController],
+      providers: [
+        GetOrFetchStockClassificationUseCase,
+        {
+          provide: STOCK_CLASSIFICATION_REPOSITORY,
+          useValue: { findByTicker: jest.fn().mockResolvedValue(null) },
+        },
+        { provide: STOCK_CLASSIFIER_SERVICE, useValue: classifier },
+        { provide: APP_FILTER, useClass: DomainErrorFilter },
+      ],
+    }).compile();
+    const realApp = moduleRef.createNestApplication();
+    await realApp.init();
+
+    await request(realApp.getHttpServer() as Server)
+      .get('/stock-classification/%5EGSPC')
+      .expect(400);
+
+    expect(classifier.classify).not.toHaveBeenCalled();
+    await realApp.close();
   });
 });

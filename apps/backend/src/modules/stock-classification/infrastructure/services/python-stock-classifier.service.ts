@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import {
+  CLASSIFIABLE_TICKER,
   RawStockClassification,
   StockClassifierService,
 } from '../../domain/services/stock-classifier.service';
@@ -22,7 +23,7 @@ export class PythonStockClassifierService implements StockClassifierService {
 
   async classify(ticker: string): Promise<RawStockClassification> {
     const safeTicker = ticker.trim().toUpperCase();
-    if (!/^[A-Z][A-Z0-9.-]{0,15}$/.test(safeTicker)) {
+    if (!CLASSIFIABLE_TICKER.test(safeTicker)) {
       throw new Error(`Invalid ticker for classifier: ${ticker}`);
     }
 
