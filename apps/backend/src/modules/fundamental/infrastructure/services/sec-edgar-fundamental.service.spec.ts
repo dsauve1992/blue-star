@@ -355,6 +355,49 @@ describe('SecEdgarFundamentalService', () => {
     expect(await fetchQuarters()).toEqual([]);
   });
 
+  it('should relabel a period whose fiscal year the filer left stale', async () => {
+    mockSec(
+      epsFacts([
+        ['2025-06-01', '2025-08-31', 1.01, '2025-09-10', 2026, 'Q1'],
+        ['2025-09-01', '2025-11-30', 2.1, '2025-12-11', 2026, 'Q2'],
+        ['2025-12-01', '2026-02-28', 1.27, '2026-03-11', 2026, 'Q3'],
+        ['2025-06-01', '2026-05-31', 5.83, '2026-06-22', 2026, 'FY'],
+        ['2026-06-01', '2026-08-31', 1.56, '2026-09-11', 2026, 'Q1'],
+        ['2025-06-01', '2025-08-31', 1.01, '2026-09-11', 2026, 'Q1'],
+      ]),
+    );
+
+    const quarters = await fetchQuarters();
+
+    expect(quarters.map((q) => q.label)).toEqual([
+      'Q1 2027',
+      'Q4 2026',
+      'Q3 2026',
+      'Q2 2026',
+      'Q1 2026',
+    ]);
+    expect(quarters.map((q) => q.eps)).toEqual([
+      1.56,
+      expect.closeTo(1.45),
+      1.27,
+      2.1,
+      1.01,
+    ]);
+  });
+
+  it('should keep labels of colliding periods less than half a year apart', async () => {
+    mockSec(
+      epsFacts([
+        ['2025-06-01', '2025-08-31', 1.01, '2025-09-10', 2026, 'Q1'],
+        ['2025-09-01', '2025-11-30', 2.1, '2025-12-11', 2026, 'Q1'],
+      ]),
+    );
+
+    const quarters = await fetchQuarters();
+
+    expect(quarters.map((q) => q.label)).toEqual(['Q1 2026']);
+  });
+
   describe('annual financials', () => {
     interface AnnualFilingInput {
       fiscalYear: number;
@@ -445,6 +488,23 @@ describe('SecEdgarFundamentalService', () => {
           netIncome: 200,
           stockholdersEquity: 1000,
         },
+      ]);
+    });
+
+    it('should relabel a fiscal year the filer left stale', async () => {
+      mockSec(
+        epsFacts([
+          ['2024-02-01', '2025-01-31', 6.36, '2025-03-05', 2025, 'FY'],
+          ['2025-02-01', '2026-01-31', 7.8, '2026-03-02', 2025, 'FY'],
+          ['2024-02-01', '2025-01-31', 6.36, '2026-03-02', 2025, 'FY'],
+        ]),
+      );
+
+      const years = await fetchYears();
+
+      expect(years.map((y) => [y.fiscalYear, y.eps, y.comparableEps])).toEqual([
+        ['2026', 7.8, { current: 7.8, previous: 6.36 }],
+        ['2025', 6.36, null],
       ]);
     });
 

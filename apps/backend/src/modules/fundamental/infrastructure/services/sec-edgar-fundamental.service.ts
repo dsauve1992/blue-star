@@ -380,7 +380,41 @@ export class SecEdgarFundamentalService implements FundamentalService {
         if (!merged.has(key)) merged.set(key, value);
       }
     }
-    return merged;
+    return this.correctStaleFiscalYears(merged);
+  }
+
+  private correctStaleFiscalYears(
+    values: Map<string, PeriodValue>,
+  ): Map<string, PeriodValue> {
+    const earliestEnds = new Map<string, string>();
+    for (const { label, end } of values.values()) {
+      if (!label) continue;
+      const group = `${label.fiscalYear}|${label.fiscalPeriod}`;
+      const earliest = earliestEnds.get(group);
+      if (earliest === undefined || end < earliest) {
+        earliestEnds.set(group, end);
+      }
+    }
+
+    const corrected = new Map<string, PeriodValue>();
+    for (const [key, value] of values) {
+      const { label } = value;
+      if (!label) {
+        corrected.set(key, value);
+        continue;
+      }
+      const earliestEnd = earliestEnds.get(
+        `${label.fiscalYear}|${label.fiscalPeriod}`,
+      )!;
+      const yearsLate = Math.round(
+        this.daysBetween(earliestEnd, value.end) / 365.25,
+      );
+      corrected.set(key, {
+        ...value,
+        label: { ...label, fiscalYear: label.fiscalYear + yearsLate },
+      });
+    }
+    return corrected;
   }
 
   private detectSplits(factsByConcept: SecFact[][]): StockSplit[] {
