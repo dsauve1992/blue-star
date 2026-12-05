@@ -316,4 +316,94 @@ describe('CachedMarketDataService', () => {
       expect(marketDataService.getHistoricalData).not.toHaveBeenCalled();
     });
   });
+
+  describe('cache start off a bar date', () => {
+    const symbol = Symbol.of('SPY');
+    const now = '2026-11-24T15:00:00.000Z';
+
+    function request(
+      interval: '1d' | '1wk' | '1mo',
+      start: string,
+      cachedBars: string[],
+      requestTime = now,
+    ): Promise<unknown> {
+      jest.setSystemTime(new Date(requestTime));
+      const dateRange = DateRange.of(new Date(start), new Date(requestTime));
+      cacheRepository.findBySymbolAndDateRange.mockResolvedValue(
+        cachedBars.map((bar) => point(`${bar}T00:00:00.000Z`, 100)),
+      );
+      marketDataService.getHistoricalData.mockResolvedValue(
+        historicalData(symbol, dateRange, [point(requestTime, 102)]),
+      );
+      return service.getHistoricalData(symbol, dateRange, interval);
+    }
+
+    it.each([
+      [
+        '1wk start Mon (control)',
+        '1wk',
+        '2026-06-08T00:00:00.000Z',
+        ['2026-06-08', '2026-06-15', '2026-11-23'],
+      ],
+      [
+        '1wk start Wed',
+        '1wk',
+        '2026-06-03T00:00:00.000Z',
+        ['2026-06-08', '2026-06-15', '2026-11-23'],
+      ],
+      [
+        '1d start Mon (control)',
+        '1d',
+        '2026-11-02T00:00:00.000Z',
+        ['2026-11-02', '2026-11-23'],
+      ],
+      [
+        '1d start Sun',
+        '1d',
+        '2026-11-01T00:00:00.000Z',
+        ['2026-11-02', '2026-11-23'],
+      ],
+    ] as const)(
+      '%s is served from cache',
+      async (_label, interval, start, bars) => {
+        await request(interval, start, [...bars]);
+
+        expect(marketDataService.getHistoricalData).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each([
+      ['1mo start mid-month', '2026-06-15T00:00:00.000Z'],
+      ['1mo start on the 1st', '2026-07-01T00:00:00.000Z'],
+    ])('%s is served from cache', async (_label, start) => {
+      await request(
+        '1mo',
+        start,
+        ['2026-07-01', '2026-11-01'],
+        '2026-11-02T15:00:00.000Z',
+      );
+
+      expect(marketDataService.getHistoricalData).not.toHaveBeenCalled();
+    });
+
+    it('should re-fetch a daily cache whose earliest bar is Tuesday when the start is Monday', async () => {
+      await request('1d', '2026-11-02T00:00:00.000Z', [
+        '2026-11-03',
+        '2026-11-23',
+      ]);
+
+      expect(marketDataService.getHistoricalData).toHaveBeenCalledTimes(1);
+    });
+
+    it('should still re-fetch a weekly cache on Wednesday when the newest bar is Monday', async () => {
+      await request(
+        '1wk',
+        '2026-06-03T00:00:00.000Z',
+        ['2026-06-08', '2026-11-23'],
+        '2026-11-25T15:00:00.000Z',
+      );
+
+      expect(marketDataService.getHistoricalData).toHaveBeenCalledTimes(1);
+    });
+  });
 });
