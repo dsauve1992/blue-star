@@ -20,9 +20,18 @@ import { useLatestSectorStatus } from "src/sector-rotation/hooks/use-latest-sect
 import { INDUSTRY_GROUP_UNIVERSE_ID } from "src/sector-rotation/utils/industry-group-utils";
 import { LeadersToolbar } from "../components/LeadersToolbar";
 import { LeadersWorkspace } from "../components/LeadersWorkspace";
+import { isLeaderScanStale } from "../utils/leader-scan-staleness";
 
 export default function MomentumLeaders() {
-  const { data, isLoading, isFetching, error, refetch } = useMomentumLeaders();
+  const {
+    data,
+    isLoading,
+    isFetching,
+    error,
+    refetch,
+    dataUpdatedAt,
+    errorUpdatedAt,
+  } = useMomentumLeaders();
   const runScan = useRunMomentumLeaders();
   const { data: industryGroupStatusData } = useLatestSectorStatus(
     INDUSTRY_GROUP_UNIVERSE_ID,
@@ -56,6 +65,12 @@ export default function MomentumLeaders() {
   });
 
   const hasData = (data?.count ?? 0) > 0;
+  const isScanStale = data?.scanDate
+    ? isLeaderScanStale(
+        data.scanDate,
+        new Date(Math.max(dataUpdatedAt, errorUpdatedAt)),
+      )
+    : false;
 
   return (
     <PageContainer fullWidth noPadding>
@@ -67,6 +82,7 @@ export default function MomentumLeaders() {
           sortKey={sortKey}
           onSortChange={setSortKey}
           isRefreshing={isFetching}
+          isScanStale={isScanStale}
           onRefresh={() => refetch()}
         />
 
