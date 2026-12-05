@@ -71,6 +71,7 @@ describe('Cluster', () => {
             removedAt: null,
           },
         ],
+        version: 0,
       }),
     );
   });

@@ -81,6 +81,7 @@ export const clusterData = (
   status: 'tracking',
   closedAt: null,
   members: [clusterMember('AAA'), clusterMember('BBB')],
+  version: 0,
   ...overrides,
 });
 

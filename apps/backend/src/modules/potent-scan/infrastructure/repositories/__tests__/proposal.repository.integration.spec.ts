@@ -9,6 +9,9 @@ import { ProposalRun } from '../../../domain/value-objects/cluster-proposal';
 import { ClusterId } from '../../../domain/value-objects/cluster-id';
 import { ProposalId } from '../../../domain/value-objects/proposal-id';
 import { SessionDate } from '../../../domain/value-objects/session-date';
+import { Cluster } from '../../../domain/entities/cluster';
+import { Symbol } from '../../../../../shared/value-objects/symbol';
+import { UuidGeneratorService } from '../../../../../shared/services/uuid-generator.service';
 import {
   CLUSTER_ID,
   JOINED_AT,
@@ -240,6 +243,35 @@ describe('ProposalRepository Integration', () => {
       );
       expect(await countClusters()).toBe(1);
       expect(await countMembers()).toBe(1);
+    });
+
+    it('should add a member to a freshly loaded existing cluster', async () => {
+      await repository.replacePending([proposal()], run());
+      const clusters = new ClusterRepositoryImpl(databaseService);
+      const load = async () =>
+        (await clusters.findById(ClusterId.of(FIRST_ID))) as Cluster;
+      await clusters.save(ownedCluster(FIRST_ID, ['AAA']));
+      const renamed = await load();
+      renamed.update({ name: 'Uranium' });
+      await clusters.save(renamed);
+      const existing = await load();
+      jest
+        .spyOn(UuidGeneratorService, 'generate')
+        .mockReturnValueOnce(memberId('BBB', 7));
+      existing.addMember({
+        ticker: Symbol.of('BBB'),
+        reason: null,
+        catalyst: null,
+        source: null,
+      });
+
+      const saved = await repository.saveAcceptance(accepted([FIRST_ID]), [
+        existing,
+      ]);
+
+      expect(saved).toBe(true);
+      expect(await countMembers()).toBe(2);
+      expect((await load()).version).toBe(2);
     });
 
     it('should return false and write no cluster for an already decided proposal', async () => {

@@ -13,7 +13,9 @@ import { SessionDate } from '../../../domain/value-objects/session-date';
 import { MemberTier } from '../../../domain/value-objects/member-tier';
 import { Tier } from '../../../domain/value-objects/potent-scan-stock';
 import { ClusterId } from '../../../domain/value-objects/cluster-id';
-import { ClusterStatus } from '../../../domain/entities/cluster';
+import { Cluster, ClusterStatus } from '../../../domain/entities/cluster';
+import { StateError } from '../../../domain/domain-errors';
+import { Symbol } from '../../../../../shared/value-objects/symbol';
 import {
   cluster,
   clusterMember,
@@ -108,6 +110,7 @@ describe('ClusterRepository Integration', () => {
 
     expect(await repository.findById(ClusterId.of(CLUSTER_ID))).toEqual(
       cluster({
+        version: 1,
         name: 'Uranium',
         status: 'closed',
         closedAt: CLOSED_AT,
@@ -121,6 +124,25 @@ describe('ClusterRepository Integration', () => {
         ],
       }),
     );
+  });
+
+  it('should reject a save from a stale copy and keep the change it would overwrite', async () => {
+    await repository.save(cluster());
+    const load = async () =>
+      (await repository.findById(ClusterId.of(CLUSTER_ID))) as Cluster;
+    const copyA = await load();
+    const copyB = await load();
+
+    copyA.removeMember(Symbol.of('AAA'));
+    await repository.save(copyA);
+    copyB.close();
+
+    await expect(repository.save(copyB)).rejects.toThrow(StateError);
+    const stored = await load();
+    expect(stored.status).toBe('tracking');
+    expect(
+      stored.members.find((member) => member.id === memberId('AAA'))?.removedAt,
+    ).toBeInstanceOf(Date);
   });
 
   it('should reject two active memberships of the same ticker', async () => {

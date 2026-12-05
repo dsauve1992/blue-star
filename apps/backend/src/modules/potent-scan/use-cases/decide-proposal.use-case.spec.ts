@@ -79,6 +79,7 @@ describe('Proposal decision use cases', () => {
       status: 'tracking',
       closedAt: null,
       members,
+      version: 0,
       ...overrides,
     });
 

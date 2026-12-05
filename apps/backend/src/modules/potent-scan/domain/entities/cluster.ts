@@ -42,6 +42,7 @@ export interface ClusterData {
   status: ClusterStatus;
   closedAt: Date | null;
   members: ClusterMember[];
+  version: number;
 }
 
 export class Cluster {
@@ -57,6 +58,7 @@ export class Cluster {
     private _status: ClusterStatus,
     private _closedAt: Date | null,
     private _members: ClusterMember[],
+    public readonly version: number,
   ) {}
 
   static create(args: {
@@ -83,6 +85,7 @@ export class Cluster {
       'tracking',
       null,
       [],
+      0,
     );
     args.members.forEach((member) => cluster.addMember(member));
     return cluster;
@@ -101,6 +104,7 @@ export class Cluster {
       data.status,
       data.closedAt,
       [...data.members],
+      data.version,
     );
   }
 
