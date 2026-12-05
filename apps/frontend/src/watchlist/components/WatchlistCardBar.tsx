@@ -284,6 +284,7 @@ function WatchlistCard({
   const [isSaving, setIsSaving] = useState(false);
   const [isDragOver, setIsDragOver] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const savingRef = useRef(false);
 
   const isTickerDrag = (e: React.DragEvent<HTMLDivElement>) =>
     e.dataTransfer.types.includes(TICKER_DRAG_MIME);
@@ -346,11 +347,13 @@ function WatchlistCard({
   };
 
   const commitEdit = async () => {
+    if (savingRef.current) return;
     const trimmed = draftName.trim();
     if (!trimmed || trimmed === watchlist.name) {
       cancelEdit();
       return;
     }
+    savingRef.current = true;
     setIsSaving(true);
     try {
       await onRename(trimmed);
@@ -358,6 +361,7 @@ function WatchlistCard({
     } catch {
       // parent logs; keep edit mode open so user can retry
     } finally {
+      savingRef.current = false;
       setIsSaving(false);
     }
   };
