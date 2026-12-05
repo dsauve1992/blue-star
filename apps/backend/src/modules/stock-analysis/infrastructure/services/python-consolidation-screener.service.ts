@@ -1,7 +1,8 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { ConsolidationScreenerService } from '../../domain/services/consolidation-screener.service';
 import { ConsolidationResult } from '../../domain/value-objects/consolidation-result';
 import {
+  PythonProtocolError,
   PythonScriptError,
   PythonScriptRunner,
 } from '../../../../shared/services/python-script-runner';
@@ -24,7 +25,6 @@ interface PythonResponse {
 export class PythonConsolidationScreenerService
   implements ConsolidationScreenerService
 {
-  private readonly logger = new Logger(PythonConsolidationScreenerService.name);
   private readonly runner = new PythonScriptRunner('screener', 'main.py');
 
   async analyzeConsolidations(options: { type: 'daily' | 'weekly' }): Promise<{
@@ -34,65 +34,14 @@ export class PythonConsolidationScreenerService
     const type = options.type;
 
     try {
-      let stdout: string;
-
-      try {
-        ({ stdout } = await this.runner.run(
-          ['--format=json', `--type=${type}`, '--quiet'],
-          { timeoutMs: 600000, maxBufferBytes: 10 * 1024 * 1024 },
-        ));
-      } catch (error: unknown) {
-        if (!(error instanceof PythonScriptError) || error.timedOut) {
-          throw error;
-        }
-        stdout = error.stdout;
-
-        this.logger.error('Python screener execution failed', {
-          errorCode: error.exitCode,
-          stderr: error.stderr.substring(0, 1000),
-          message: error.message,
-        });
-
-        if (!stdout.trim()) {
-          const errorDetails = [
-            `Exit code: ${error.exitCode ?? 'unknown'}`,
-            `Stdout: ${stdout || '(empty)'}`,
-            `Stderr: ${error.stderr || '(empty)'}`,
-            `Error message: ${error.message || 'No message'}`,
-          ].join('\n');
-
-          throw new Error(
-            `Python screener failed to execute.\n${errorDetails}`,
-          );
-        }
-      }
-
-      const stdoutLines = stdout.trim().split('\n');
-      const jsonLine = stdoutLines.find((line) => {
-        const trimmed = line.trim();
-        return trimmed.startsWith('{') && trimmed.endsWith('}');
-      });
-
-      if (!jsonLine) {
-        const errorMessage =
-          stdoutLines.find((line) => line.toLowerCase().includes('error')) ||
-          stdout.trim();
-        throw new Error(
-          `Python screener did not return valid JSON. Output: ${errorMessage.substring(0, 200)}`,
-        );
-      }
-
       let result: PythonResponse;
       try {
-        result = JSON.parse(jsonLine) as PythonResponse;
-      } catch {
-        throw new Error(
-          `Failed to parse Python screener JSON output. Raw output: ${stdout.substring(0, 500)}`,
+        result = await this.runner.runJsonLine<PythonResponse>(
+          ['--format=json', `--type=${type}`, '--quiet'],
+          { timeoutMs: 600000, maxBufferBytes: 10 * 1024 * 1024 },
         );
-      }
-
-      if (result.error) {
-        throw new Error(`Python screener error: ${result.error}`);
+      } catch (error: unknown) {
+        throw toScreenerError(error);
       }
 
       return {
@@ -126,5 +75,39 @@ export class PythonConsolidationScreenerService
 
       throw new Error(`Failed to execute Python screener: ${error}`);
     }
+  }
+}
+
+function toScreenerError(error: unknown): unknown {
+  if (error instanceof PythonScriptError && !error.timedOut) {
+    const errorDetails = [
+      `Exit code: ${error.exitCode ?? 'unknown'}`,
+      `Stdout: ${error.stdout || '(empty)'}`,
+      `Stderr: ${error.stderr || '(empty)'}`,
+      `Error message: ${error.message || 'No message'}`,
+    ].join('\n');
+
+    return new Error(`Python screener failed to execute.\n${errorDetails}`);
+  }
+  if (!(error instanceof PythonProtocolError)) return error;
+
+  switch (error.kind) {
+    case 'no-json-line': {
+      const errorMessage =
+        error.stdout
+          .trim()
+          .split('\n')
+          .find((line) => line.toLowerCase().includes('error')) ||
+        error.stdout.trim();
+      return new Error(
+        `Python screener did not return valid JSON. Output: ${errorMessage.substring(0, 200)}`,
+      );
+    }
+    case 'unparseable':
+      return new Error(
+        `Failed to parse Python screener JSON output. Raw output: ${error.stdout.substring(0, 500)}`,
+      );
+    case 'script-error':
+      return new Error(`Python screener error: ${error.scriptError}`);
   }
 }

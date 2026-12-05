@@ -12,6 +12,10 @@ jest.mock('../../../../shared/services/python-script-runner', () => ({
   PythonScriptRunner: jest.fn(),
 }));
 
+const { PythonScriptRunner: RealRunner } = jest.requireActual<
+  typeof import('../../../../shared/services/python-script-runner')
+>('../../../../shared/services/python-script-runner');
+
 const OPTIONS = { timeoutMs: 600000, maxBufferBytes: 10 * 1024 * 1024 };
 const TIMED_OUT = (stdout: string) =>
   new PythonScriptError('killed', null, true, stdout, '');
@@ -28,9 +32,10 @@ describe('PythonRsRatingScreenerService', () => {
 
   beforeEach(() => {
     run = jest.fn();
-    (PythonScriptRunner as unknown as jest.Mock).mockImplementation(() => ({
-      run,
-    }));
+    (PythonScriptRunner as unknown as jest.Mock).mockImplementation(
+      (appDir: string, script: string) => new RealRunner(appDir, script),
+    );
+    jest.spyOn(RealRunner.prototype, 'run').mockImplementation(run);
     service = new PythonRsRatingScreenerService();
   });
 
