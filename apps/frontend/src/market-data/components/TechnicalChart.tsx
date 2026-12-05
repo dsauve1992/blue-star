@@ -563,6 +563,7 @@ function TechnicalChartInner({
         attributionLogo: true,
         panes: { separatorColor: C.border },
       },
+      localization: { locale: "en-US" },
       grid: {
         vertLines: { color: C.gridVert },
         horzLines: { color: C.gridHorz },

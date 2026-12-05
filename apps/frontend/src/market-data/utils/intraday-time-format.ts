@@ -28,7 +28,7 @@ const crosshairParts = new Intl.DateTimeFormat("en-US", {
   hourCycle: "h23",
 });
 
-const dailyParts = new Intl.DateTimeFormat(undefined, {
+const dailyParts = new Intl.DateTimeFormat("en-US", {
   timeZone: "UTC",
   day: "2-digit",
   month: "short",

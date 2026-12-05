@@ -236,6 +236,7 @@ export function MarketBreadthChart({ sessions }: MarketBreadthChartProps) {
         attributionLogo: false,
         panes: { separatorColor: "rgba(51,65,85,0.5)", enableResize: false },
       },
+      localization: { locale: "en-US" },
       grid: {
         vertLines: { color: "rgba(51,65,85,0.3)" },
         horzLines: { color: "rgba(51,65,85,0.3)" },
