@@ -25,6 +25,7 @@ export function ClusterProgressionChart({ days }: { days: DailyTierCounts[] }) {
         fontSize: 10,
         attributionLogo: false,
       },
+      localization: { locale: "en-US" },
       grid: {
         vertLines: { color: "rgba(51,65,85,0.3)" },
         horzLines: { color: "rgba(51,65,85,0.3)" },
