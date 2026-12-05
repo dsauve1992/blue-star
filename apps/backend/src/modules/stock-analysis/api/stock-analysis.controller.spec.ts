@@ -30,6 +30,7 @@ describe('StockAnalysisController', () => {
   let queryIndustryGroupRatings: { execute: jest.Mock };
   let runRsRatings: { execute: jest.Mock };
   let runIndustryGroupRsRatings: { execute: jest.Mock };
+  let runConsolidationAnalysis: { execute: jest.Mock };
 
   beforeEach(async () => {
     queryMomentumLeaders = { execute: jest.fn() };
@@ -37,6 +38,7 @@ describe('StockAnalysisController', () => {
     queryIndustryGroupRatings = { execute: jest.fn() };
     runRsRatings = { execute: jest.fn() };
     runIndustryGroupRsRatings = { execute: jest.fn() };
+    runConsolidationAnalysis = { execute: jest.fn() };
 
     const moduleRef = await Test.createTestingModule({
       controllers: [StockAnalysisController],
@@ -44,7 +46,7 @@ describe('StockAnalysisController', () => {
         { provide: APP_FILTER, useClass: DomainErrorFilter },
         {
           provide: RunConsolidationAnalysisUseCase,
-          useValue: { execute: jest.fn() },
+          useValue: runConsolidationAnalysis,
         },
         { provide: QueryRsRatingsUseCase, useValue: { execute: jest.fn() } },
         { provide: RunRsRatingsUseCase, useValue: runRsRatings },
@@ -110,6 +112,17 @@ describe('StockAnalysisController', () => {
     expect((response.body as { message: string }).message).toContain(
       'symbols query parameter is required',
     );
+  });
+
+  it('returns 400 when the consolidations run has no body', async () => {
+    const response = await request(server)
+      .post('/stock-analysis/consolidations/run')
+      .expect(400);
+
+    expect((response.body as { message: string }).message).toContain(
+      'Type is required',
+    );
+    expect(runConsolidationAnalysis.execute).not.toHaveBeenCalled();
   });
 
   it('keeps the 404 when the industry group is not found', async () => {
