@@ -1,7 +1,11 @@
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { PythonScriptError, PythonScriptRunner } from './python-script-runner';
+import {
+  PythonProtocolError,
+  PythonScriptError,
+  PythonScriptRunner,
+} from './python-script-runner';
 
 const OPTIONS = { timeoutMs: 10000, maxBufferBytes: 1024 * 1024 };
 
@@ -64,5 +68,94 @@ describe('PythonScriptRunner', () => {
     expect(scriptError.timedOut).toBe(false);
     expect(scriptError.stdout.trim()).toBe('partial');
     expect(scriptError.stderr.trim()).toBe('boom');
+  });
+
+  describe('runJsonLine', () => {
+    it('returns the JSON line found among log noise', async () => {
+      const runner = runnerFor(
+        'print("loading")\nprint(\'{"count": 2}\')\nprint("done")',
+      );
+
+      await expect(runner.runJsonLine([], OPTIONS)).resolves.toEqual({
+        count: 2,
+      });
+    });
+
+    it('reports a script error from an error line on a non-zero exit', async () => {
+      const runner = runnerFor(
+        'import sys\nprint(\'{"error": "no data"}\')\nprint("boom", file=sys.stderr)\nsys.exit(1)',
+      );
+
+      const error = await runner
+        .runJsonLine([], OPTIONS)
+        .catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(PythonProtocolError);
+      const protocolError = error as PythonProtocolError;
+      expect(protocolError.kind).toBe('script-error');
+      expect(protocolError.scriptError).toBe('no data');
+      expect(protocolError.exitCode).toBe(1);
+      expect(protocolError.stdout.trim()).toBe('{"error": "no data"}');
+      expect(protocolError.stderr.trim()).toBe('boom');
+    });
+
+    it('resolves a usable line without an error on a non-zero exit', async () => {
+      const runner = runnerFor(
+        'import sys\nprint(\'{"count": 1}\')\nsys.exit(1)',
+      );
+
+      await expect(runner.runJsonLine([], OPTIONS)).resolves.toEqual({
+        count: 1,
+      });
+    });
+
+    it('rethrows the script error when a non-zero exit prints nothing', async () => {
+      const runner = runnerFor(
+        'import sys\nprint("boom", file=sys.stderr)\nsys.exit(2)',
+      );
+
+      const error = await runner
+        .runJsonLine([], OPTIONS)
+        .catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(PythonScriptError);
+      expect((error as PythonScriptError).exitCode).toBe(2);
+    });
+
+    it('reports a missing JSON line', async () => {
+      const runner = runnerFor('print("no json here")');
+
+      const error = await runner
+        .runJsonLine([], OPTIONS)
+        .catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(PythonProtocolError);
+      expect((error as PythonProtocolError).kind).toBe('no-json-line');
+      expect((error as PythonProtocolError).exitCode).toBe(0);
+    });
+
+    it('reports a malformed JSON line', async () => {
+      const runner = runnerFor('print("{not json}")');
+
+      const error = await runner
+        .runJsonLine([], OPTIONS)
+        .catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(PythonProtocolError);
+      expect((error as PythonProtocolError).kind).toBe('unparseable');
+    });
+
+    it('rethrows a timeout even after a JSON line was printed', async () => {
+      const runner = runnerFor(
+        'import time\nprint(\'{"count": 1}\', flush=True)\ntime.sleep(30)',
+      );
+
+      const error = await runner
+        .runJsonLine([], { ...OPTIONS, timeoutMs: 300 })
+        .catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(PythonScriptError);
+      expect((error as PythonScriptError).timedOut).toBe(true);
+    });
   });
 });

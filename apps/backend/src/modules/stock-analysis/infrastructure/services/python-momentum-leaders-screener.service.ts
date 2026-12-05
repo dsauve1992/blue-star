@@ -1,9 +1,10 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import {
   MomentumLeadersScan,
   MomentumLeadersScreenerService,
 } from '../../domain/services/momentum-leaders-screener.service';
 import {
+  PythonProtocolError,
   PythonScriptError,
   PythonScriptRunner,
 } from '../../../../shared/services/python-script-runner';
@@ -37,67 +38,20 @@ interface PythonResponse {
 export class PythonMomentumLeadersScreenerService
   implements MomentumLeadersScreenerService
 {
-  private readonly logger = new Logger(
-    PythonMomentumLeadersScreenerService.name,
-  );
   private readonly runner = new PythonScriptRunner(
     'screener',
     'momentum_leaders_service.py',
   );
 
   async fetchMomentumLeaders(): Promise<MomentumLeadersScan> {
-    let stdout: string;
-
-    try {
-      ({ stdout } = await this.runner.run(['--format=json', '--quiet'], {
-        timeoutMs: 600000,
-        maxBufferBytes: 10 * 1024 * 1024,
-      }));
-    } catch (error: unknown) {
-      if (!(error instanceof PythonScriptError)) throw error;
-      if (error.timedOut) {
-        throw new Error('Momentum leaders screener execution timed out');
-      }
-      stdout = error.stdout;
-
-      this.logger.error('Momentum leaders screener execution failed', {
-        errorCode: error.exitCode,
-        stderr: error.stderr.substring(0, 1000),
-        message: error.message,
-      });
-
-      if (!stdout.trim()) {
-        throw new Error(
-          `Momentum leaders screener failed. Exit code: ${error.exitCode ?? 'unknown'}. Stderr: ${error.stderr || '(empty)'}`,
-        );
-      }
-    }
-
-    const jsonLine = stdout
-      .trim()
-      .split('\n')
-      .find((line) => {
-        const trimmed = line.trim();
-        return trimmed.startsWith('{') && trimmed.endsWith('}');
-      });
-
-    if (!jsonLine) {
-      throw new Error(
-        `Momentum leaders screener did not return valid JSON. Output: ${stdout.substring(0, 200)}`,
-      );
-    }
-
     let result: PythonResponse;
     try {
-      result = JSON.parse(jsonLine) as PythonResponse;
-    } catch {
-      throw new Error(
-        `Failed to parse momentum leaders JSON output. Raw output: ${stdout.substring(0, 500)}`,
+      result = await this.runner.runJsonLine<PythonResponse>(
+        ['--format=json', '--quiet'],
+        { timeoutMs: 600000, maxBufferBytes: 10 * 1024 * 1024 },
       );
-    }
-
-    if (result.error) {
-      throw new Error(`Momentum leaders screener error: ${result.error}`);
+    } catch (error: unknown) {
+      throw toScreenerError(error);
     }
 
     return {
@@ -120,5 +74,29 @@ export class PythonMomentumLeadersScreenerService
         top6M: item.top_6m,
       })),
     };
+  }
+}
+
+function toScreenerError(error: unknown): unknown {
+  if (error instanceof PythonScriptError) {
+    return error.timedOut
+      ? new Error('Momentum leaders screener execution timed out')
+      : new Error(
+          `Momentum leaders screener failed. Exit code: ${error.exitCode ?? 'unknown'}. Stderr: ${error.stderr || '(empty)'}`,
+        );
+  }
+  if (!(error instanceof PythonProtocolError)) return error;
+
+  switch (error.kind) {
+    case 'no-json-line':
+      return new Error(
+        `Momentum leaders screener did not return valid JSON. Output: ${error.stdout.substring(0, 200)}`,
+      );
+    case 'unparseable':
+      return new Error(
+        `Failed to parse momentum leaders JSON output. Raw output: ${error.stdout.substring(0, 500)}`,
+      );
+    case 'script-error':
+      return new Error(`Momentum leaders screener error: ${error.scriptError}`);
   }
 }
