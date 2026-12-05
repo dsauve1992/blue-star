@@ -13,8 +13,13 @@ export function LeaderGroupHeader({
   if (!group.label) return null;
 
   return (
-    <div className={`flex items-center gap-2 min-w-0 text-xs ${className}`}>
-      <span className="truncate font-semibold text-slate-200">
+    <div
+      className={`flex flex-wrap items-center gap-2 gap-y-0.5 min-w-0 text-xs md:flex-nowrap ${className}`}
+    >
+      <span
+        className="basis-full font-semibold text-slate-200 md:basis-auto md:truncate"
+        title={group.label}
+      >
         {group.label}
       </span>
       {group.industryGroupRsRating !== null && (
