@@ -6,6 +6,14 @@ import { TickerListItem } from "./TickerListItem";
 import { TickerSearchCombobox } from "./TickerSearchCombobox";
 import { useRsRatings } from "src/rs-rating/hooks/use-rs-ratings";
 
+const US_EXCHANGES = new Set(["NASDAQ", "NYSE", "AMEX", "CBOE", "OTC"]);
+
+function toRsSymbol(ticker: string): string | null {
+  const [first, second] = ticker.split(":");
+  if (second === undefined) return first;
+  return US_EXCHANGES.has(first) ? second : null;
+}
+
 interface WatchlistOption {
   id: string;
   name: string;
@@ -45,10 +53,10 @@ export function TickerSidebar({
   listContainerRef,
 }: TickerSidebarProps) {
   const rsSymbols = useMemo(
-    () => tickers.map((t) => {
-      const parts = t.split(":");
-      return parts.length > 1 ? parts[1] : parts[0];
-    }),
+    () =>
+      tickers
+        .map(toRsSymbol)
+        .filter((symbol): symbol is string => symbol !== null),
     [tickers],
   );
 
@@ -96,9 +104,7 @@ export function TickerSidebar({
     [onTickerSelect, tickerRefs, listContainerRef],
   );
 
-  const selectedSymbol = selectedTicker?.includes(":")
-    ? selectedTicker.split(":")[1]
-    : selectedTicker;
+  const selectedSymbol = selectedTicker ? toRsSymbol(selectedTicker) : null;
   const selectedRowHasRsLine =
     selectedSymbol != null &&
     (rsRatingMap.has(selectedSymbol) ||
@@ -189,36 +195,30 @@ export function TickerSidebar({
 
         {!isLoading &&
           !error &&
-          tickers.map((ticker) => (
-            <div
-              key={ticker}
-              ref={(el) => setTickerRef(ticker, el)}
-            >
-              <TickerListItem
-                ticker={ticker}
-                isSelected={selectedTicker === ticker}
-                rsRating={rsRatingMap.get(
-                  ticker.includes(":") ? ticker.split(":")[1] : ticker,
-                )}
-                industryGroupRsRating={
-                  industryGroupRsMap.get(
-                    ticker.includes(":") ? ticker.split(":")[1] : ticker,
-                  )?.rsRating ?? null
-                }
-                industryGroup={
-                  industryGroupRsMap.get(
-                    ticker.includes(":") ? ticker.split(":")[1] : ticker,
-                  )?.industryGroup ?? null
-                }
-                sourceWatchlistId={sourceWatchlistId}
-                otherWatchlists={otherWatchlists}
-                onSelect={handleTickerSelect}
-                onRemove={onRemoveTicker}
-                onMoveTicker={onMoveTicker}
-                onCopyTicker={onCopyTicker}
-              />
-            </div>
-          ))}
+          tickers.map((ticker) => {
+            const rsSymbol = toRsSymbol(ticker);
+            const industryGroupRs =
+              rsSymbol === null ? undefined : industryGroupRsMap.get(rsSymbol);
+            return (
+              <div key={ticker} ref={(el) => setTickerRef(ticker, el)}>
+                <TickerListItem
+                  ticker={ticker}
+                  isSelected={selectedTicker === ticker}
+                  rsRating={
+                    rsSymbol === null ? undefined : rsRatingMap.get(rsSymbol)
+                  }
+                  industryGroupRsRating={industryGroupRs?.rsRating ?? null}
+                  industryGroup={industryGroupRs?.industryGroup ?? null}
+                  sourceWatchlistId={sourceWatchlistId}
+                  otherWatchlists={otherWatchlists}
+                  onSelect={handleTickerSelect}
+                  onRemove={onRemoveTicker}
+                  onMoveTicker={onMoveTicker}
+                  onCopyTicker={onCopyTicker}
+                />
+              </div>
+            );
+          })}
       </div>
 
       {/* Compact Navigation Footer */}
