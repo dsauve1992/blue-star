@@ -70,7 +70,7 @@ export class WatchlistMonitoringController {
   @Post(':watchlistId/activate')
   async activateMonitoring(
     @Param('watchlistId') watchlistId: string,
-    @Body() body: { type?: string },
+    @Body() body: { type?: string } = {},
     @Req() req: AuthenticatedRequest,
   ): Promise<ActivateMonitoringApiResponseDto> {
     const type = this.parseMonitoringType(body.type);
@@ -97,7 +97,7 @@ export class WatchlistMonitoringController {
   @Post(':watchlistId/deactivate')
   async deactivateMonitoring(
     @Param('watchlistId') watchlistId: string,
-    @Body() body: { type?: string },
+    @Body() body: { type?: string } = {},
     @Req() req: AuthenticatedRequest,
   ): Promise<DeactivateMonitoringApiResponseDto> {
     const type = this.parseMonitoringType(body.type);
