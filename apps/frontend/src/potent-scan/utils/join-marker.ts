@@ -1,20 +1,14 @@
 import type { SeriesMarker, Time } from "lightweight-charts";
 import type { ChartCandleDto } from "src/market-data/api/chart-data.client";
+import { marketDateKey } from "src/global/utils/market-clock";
 import type { ClusterMemberDetail } from "../api/potent-scan.client";
-
-const MARKET_TIME_ZONE = "America/New_York";
-
-function marketDate(timestamp: string): string {
-  return new Date(timestamp).toLocaleDateString("en-CA", {
-    timeZone: MARKET_TIME_ZONE,
-  });
-}
 
 export function joinMarkers(
   candles: ChartCandleDto[],
   member: ClusterMemberDetail,
 ): SeriesMarker<Time>[] {
-  const joinDate = member.tiers[0]?.date ?? marketDate(member.joinedAt);
+  const joinDate =
+    member.tiers[0]?.date ?? marketDateKey(new Date(member.joinedAt));
   const joinCandle = candles
     .filter((candle) => String(candle.time) <= joinDate)
     .at(-1);
