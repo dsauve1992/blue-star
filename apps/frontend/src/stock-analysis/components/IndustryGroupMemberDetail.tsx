@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import type { Time } from "lightweight-charts";
 import { ChevronDown, RefreshCw } from "lucide-react";
 import { Button, LoadingSpinner } from "src/global/design-system";
@@ -18,12 +18,6 @@ import {
 import { TechnicalChart } from "src/market-data/components/TechnicalChart";
 import { FinancialReportChartFooter } from "src/fundamental/components/FinancialReportChartFooter";
 import { AddToWatchlistButton } from "src/watchlist/components/AddToWatchlistButton";
-import {
-  useWatchlists,
-  useAddTickerToWatchlist,
-  useRemoveTickerFromWatchlist,
-  useCreateWatchlist,
-} from "src/watchlist/hooks/use-watchlists";
 
 interface IndustryGroupMemberDetailProps {
   symbol: string;
@@ -77,50 +71,6 @@ export function IndustryGroupMemberDetail({
     refetch: refetchFinancials,
   } = useFinancialReport(symbol);
 
-  const { data: watchlistsData } = useWatchlists();
-  const addTickerToWatchlist = useAddTickerToWatchlist();
-  const removeTickerFromWatchlist = useRemoveTickerFromWatchlist();
-  const createWatchlist = useCreateWatchlist();
-
-  const handleToggleWatchlist = useCallback(
-    async (watchlistId: string, isTickerInWatchlist: boolean) => {
-      const tickerToUse =
-        watchlistsData?.watchlists
-          .find((w) => w.id === watchlistId)
-          ?.tickers.find((t) => t === tickerFullName || t === symbol) ||
-        tickerFullName;
-      if (isTickerInWatchlist) {
-        await removeTickerFromWatchlist.mutateAsync({
-          watchlistId,
-          ticker: tickerToUse,
-        });
-      } else {
-        await addTickerToWatchlist.mutateAsync({
-          watchlistId,
-          request: { ticker: tickerFullName },
-        });
-      }
-    },
-    [
-      symbol,
-      tickerFullName,
-      watchlistsData,
-      addTickerToWatchlist,
-      removeTickerFromWatchlist,
-    ],
-  );
-
-  const handleCreateWatchlist = useCallback(
-    async (name: string) => {
-      const response = await createWatchlist.mutateAsync({ name });
-      await addTickerToWatchlist.mutateAsync({
-        watchlistId: response.watchlistId,
-        request: { ticker: tickerFullName },
-      });
-    },
-    [tickerFullName, createWatchlist, addTickerToWatchlist],
-  );
-
   const chartStartDate =
     typeof candles?.[0]?.time === "string" ? candles[0].time : undefined;
   const chartEndDate =
@@ -165,15 +115,7 @@ export function IndustryGroupMemberDetail({
             </span>
           )}
         </div>
-        <AddToWatchlistButton
-          ticker={tickerFullName}
-          watchlists={watchlistsData?.watchlists ?? []}
-          onToggleWatchlist={handleToggleWatchlist}
-          onCreateWatchlist={handleCreateWatchlist}
-          isAddingToWatchlist={addTickerToWatchlist.isPending}
-          isRemovingFromWatchlist={removeTickerFromWatchlist.isPending}
-          isCreatingWatchlist={createWatchlist.isPending}
-        />
+        <AddToWatchlistButton ticker={tickerFullName} />
       </header>
 
       <div className="flex-1 flex flex-col min-h-0 px-4 pt-3 pb-1 gap-1 overflow-y-auto md:overflow-hidden">

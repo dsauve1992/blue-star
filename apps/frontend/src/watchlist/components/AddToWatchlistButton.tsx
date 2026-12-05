@@ -1,6 +1,12 @@
 import { useState, useRef, useEffect } from "react";
 import { BookmarkCheck, BookmarkPlus, Check } from "lucide-react";
 import type { Watchlist } from "../api/watchlist.client";
+import {
+  useWatchlists,
+  useAddTickerToWatchlist,
+  useRemoveTickerFromWatchlist,
+  useCreateWatchlist,
+} from "../hooks/use-watchlists";
 
 function extractSymbol(ticker: string): string {
   const parts = ticker.split(":");
@@ -11,26 +17,17 @@ const MENU_WIDTH_PX = 256;
 
 interface AddToWatchlistButtonProps {
   ticker: string;
-  watchlists: Watchlist[];
-  onToggleWatchlist: (
-    watchlistId: string,
-    isInWatchlist: boolean,
-  ) => Promise<void>;
-  onCreateWatchlist: (name: string) => Promise<void>;
-  isAddingToWatchlist: boolean;
-  isRemovingFromWatchlist: boolean;
-  isCreatingWatchlist: boolean;
 }
 
-export function AddToWatchlistButton({
-  ticker,
-  watchlists,
-  onToggleWatchlist,
-  onCreateWatchlist,
-  isAddingToWatchlist,
-  isRemovingFromWatchlist,
-  isCreatingWatchlist,
-}: AddToWatchlistButtonProps) {
+export function AddToWatchlistButton({ ticker }: AddToWatchlistButtonProps) {
+  const { data: watchlistsData } = useWatchlists();
+  const addTickerToWatchlist = useAddTickerToWatchlist();
+  const removeTickerFromWatchlist = useRemoveTickerFromWatchlist();
+  const createWatchlist = useCreateWatchlist();
+  const watchlists = watchlistsData?.watchlists ?? [];
+  const isAddingToWatchlist = addTickerToWatchlist.isPending;
+  const isRemovingFromWatchlist = removeTickerFromWatchlist.isPending;
+  const isCreatingWatchlist = createWatchlist.isPending;
   const [showWatchlistDropdown, setShowWatchlistDropdown] = useState(false);
   const [newWatchlistName, setNewWatchlistName] = useState("");
   const [alignMenuLeft, setAlignMenuLeft] = useState(false);
@@ -38,9 +35,10 @@ export function AddToWatchlistButton({
   const dropdownRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const tickerSymbol = extractSymbol(ticker);
+  const storedTicker = (watchlist: Watchlist) =>
+    watchlist.tickers.find((t) => t === ticker || t === tickerSymbol);
   const containsTicker = (watchlist: Watchlist) =>
-    watchlist.tickers.includes(ticker) ||
-    watchlist.tickers.includes(tickerSymbol);
+    storedTicker(watchlist) !== undefined;
   const savedIn = watchlists.filter(containsTicker);
   const isSaved = savedIn.length > 0;
 
@@ -72,7 +70,13 @@ export function AddToWatchlistButton({
     e.preventDefault();
     if (!newWatchlistName.trim()) return;
     try {
-      await onCreateWatchlist(newWatchlistName.trim());
+      const response = await createWatchlist.mutateAsync({
+        name: newWatchlistName.trim(),
+      });
+      await addTickerToWatchlist.mutateAsync({
+        watchlistId: response.watchlistId,
+        request: { ticker },
+      });
       setNewWatchlistName("");
       setErrorMessage(null);
     } catch {
@@ -85,7 +89,17 @@ export function AddToWatchlistButton({
     isTickerInWatchlist: boolean,
   ) => {
     try {
-      await onToggleWatchlist(watchlist.id, isTickerInWatchlist);
+      if (isTickerInWatchlist) {
+        await removeTickerFromWatchlist.mutateAsync({
+          watchlistId: watchlist.id,
+          ticker: storedTicker(watchlist) ?? ticker,
+        });
+      } else {
+        await addTickerToWatchlist.mutateAsync({
+          watchlistId: watchlist.id,
+          request: { ticker },
+        });
+      }
       setErrorMessage(null);
     } catch {
       setErrorMessage(
