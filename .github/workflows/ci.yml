@@ -174,19 +174,8 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v7
 
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4
-
       - name: Build backend image
-        uses: docker/build-push-action@v7
-        with:
-          context: .
-          file: apps/backend/Dockerfile
-          tags: blue-star-backend:ci
-          load: true
-          push: false
-          cache-from: type=gha,scope=backend-image
-          cache-to: type=gha,mode=max,scope=backend-image
+        run: docker build -f apps/backend/Dockerfile -t blue-star-backend:ci .
 
       - name: Boot backend and wait for health
         run: |
