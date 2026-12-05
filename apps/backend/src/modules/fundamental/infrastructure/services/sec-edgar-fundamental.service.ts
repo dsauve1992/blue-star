@@ -569,7 +569,12 @@ export class SecEdgarFundamentalService implements FundamentalService {
     eps: Map<string, PeriodValue>,
   ): Quarter[] {
     const quarters = new Map<string, Quarter>();
-    const fiscalYears: { fiscalYear: number; key: string; end: string }[] = [];
+    const fiscalYears: {
+      fiscalYear: number;
+      key: string;
+      start: string;
+      end: string;
+    }[] = [];
 
     for (const [key, epsValue] of eps) {
       const revenueValue = revenue.get(key);
@@ -599,17 +604,23 @@ export class SecEdgarFundamentalService implements FundamentalService {
         fiscalYears.push({
           fiscalYear: label.fiscalYear,
           key,
+          start: epsValue.start,
           end: epsValue.end,
         });
       }
     }
 
-    for (const { fiscalYear, key, end } of fiscalYears) {
+    for (const { fiscalYear, key, start, end } of fiscalYears) {
       if (quarters.has(`${fiscalYear}-Q4`)) continue;
       const firstThree = [1, 2, 3].map((quarter) =>
         quarters.get(`${fiscalYear}-Q${quarter}`),
       );
-      if (firstThree.some((quarter) => !quarter)) continue;
+      if (
+        firstThree.some(
+          (quarter) => !quarter || quarter.end <= start || quarter.end >= end,
+        )
+      )
+        continue;
 
       const quarterRevenues = firstThree
         .map((quarter) => quarter!.revenue)

@@ -419,6 +419,27 @@ describe('SecEdgarFundamentalService', () => {
     ]);
   });
 
+  it('should not derive a fourth quarter from an annual period that ends before the first three', async () => {
+    mockSec(
+      epsFacts([
+        ['2023-01-29', '2024-02-03', 2.92, '2024-03-26', 2024, 'FY'],
+        ['2024-02-04', '2025-02-01', 3.23, '2025-03-25', 2025, 'FY'],
+        ['2025-02-02', '2026-01-31', 3.89, '2026-03-24', 2025, 'FY'],
+        ['2026-02-01', '2026-05-02', 0.92, '2026-06-05', 2026, 'Q1'],
+        ['2026-05-03', '2026-08-01', 1.42, '2026-09-04', 2026, 'Q2'],
+        ['2026-08-02', '2026-10-31', 0.6, '2026-12-09', 2026, 'Q3'],
+      ]),
+    );
+
+    const quarters = await fetchQuarters();
+
+    expect(quarters.map((q) => q.label)).toEqual([
+      'Q3 2026',
+      'Q2 2026',
+      'Q1 2026',
+    ]);
+  });
+
   it('should keep labels of colliding periods less than half a year apart', async () => {
     mockSec(
       epsFacts([
