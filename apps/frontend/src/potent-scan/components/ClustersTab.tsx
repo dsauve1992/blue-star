@@ -32,7 +32,7 @@ const storedView = (): ClustersView =>
   localStorage.getItem(VIEW_STORAGE_KEY) === "cards" ? "cards" : "table";
 
 const HEADER_CLASS =
-  "px-4 py-2 text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400";
+  "px-2 py-2 sm:px-4 text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400";
 
 const activeMemberCount = (cluster: Cluster) => activeMembers(cluster).length;
 
@@ -92,12 +92,20 @@ export function ClustersTab() {
             <thead className="bg-slate-50 dark:bg-slate-900/40">
               <tr>
                 <th className={`${HEADER_CLASS} text-left`}>Name</th>
-                <th className={`${HEADER_CLASS} text-left`}>Created</th>
-                <th className={`${HEADER_CLASS} text-right`}>Members</th>
+                <th
+                  className={`${HEADER_CLASS} hidden sm:table-cell text-left`}
+                >
+                  Created
+                </th>
+                <th
+                  className={`${HEADER_CLASS} hidden sm:table-cell text-right`}
+                >
+                  Members
+                </th>
                 <th className={`${HEADER_CLASS} text-right`}>Lead / active</th>
                 <th className={`${HEADER_CLASS} text-left`}>Lead share</th>
                 <th
-                  className={`${HEADER_CLASS} text-right`}
+                  className={`${HEADER_CLASS} hidden sm:table-cell text-right`}
                   title="Sessions with tier data, starting at the session before the first member joined"
                 >
                   Days tracked
@@ -113,7 +121,7 @@ export function ClustersTab() {
                   }
                   className="cursor-pointer border-t border-slate-200 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-700/40"
                 >
-                  <td className="px-4 py-2 font-medium">
+                  <td className="px-2 sm:px-4 py-2 font-medium">
                     <Link
                       to={`/potent-scan/clusters/${cluster.id}`}
                       onClick={(event) => event.stopPropagation()}
@@ -122,10 +130,10 @@ export function ClustersTab() {
                       {cluster.name}
                     </Link>
                   </td>
-                  <td className="px-4 py-2 text-slate-700 dark:text-slate-300">
+                  <td className="hidden sm:table-cell px-2 sm:px-4 py-2 text-slate-700 dark:text-slate-300">
                     {formatTimestampDate(cluster.createdAt)}
                   </td>
-                  <td className="px-4 py-2 text-right font-mono tabular-nums">
+                  <td className="hidden sm:table-cell px-2 sm:px-4 py-2 text-right font-mono tabular-nums">
                     {activeMemberCount(cluster)}
                     {removedMemberCount(cluster) > 0 && (
                       <span className="ml-1 text-xs text-slate-500 dark:text-slate-400">
@@ -133,13 +141,13 @@ export function ClustersTab() {
                       </span>
                     )}
                   </td>
-                  <td className="px-4 py-2 text-right font-mono tabular-nums">
+                  <td className="px-2 sm:px-4 py-2 text-right font-mono tabular-nums">
                     {cluster.leadCount} / {activeMemberCount(cluster)}
                   </td>
-                  <td className="px-4 py-2">
+                  <td className="px-2 sm:px-4 py-2">
                     <LeadShareSparkline points={cluster.leadShare} />
                   </td>
-                  <td className="px-4 py-2 text-right font-mono tabular-nums">
+                  <td className="hidden sm:table-cell px-2 sm:px-4 py-2 text-right font-mono tabular-nums">
                     {cluster.leadShare.length}
                   </td>
                 </tr>
