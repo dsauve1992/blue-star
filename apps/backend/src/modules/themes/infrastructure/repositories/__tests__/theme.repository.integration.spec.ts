@@ -126,7 +126,7 @@ describe('ThemeRepository Integration', () => {
       await repository.saveTheme(
         ThemeEntity.of({
           id: semiconductorsId,
-          name: 'Semiconductors',
+          name: 'AA Semiconductors',
           createdAt: now,
           updatedAt: now,
         }),
@@ -143,8 +143,8 @@ describe('ThemeRepository Integration', () => {
       const byTicker = await repository.findThemesByTickers(['NVDA']);
 
       expect(byTicker.get('NVDA')?.map((t) => t.name)).toEqual([
+        'AA Semiconductors',
         'AI',
-        'Semiconductors',
       ]);
     });
 
@@ -157,6 +157,7 @@ describe('ThemeRepository Integration', () => {
     it('omits a requested ticker that belongs to no theme', async () => {
       const byTicker = await repository.findThemesByTickers(['NVDA', 'TSLA']);
 
+      expect(byTicker.has('NVDA')).toBe(true);
       expect(byTicker.has('TSLA')).toBe(false);
     });
 
@@ -174,7 +175,7 @@ describe('ThemeRepository Integration', () => {
       const byTicker = await repository.findThemesByTickers(['AMD']);
 
       expect(byTicker.get('AMD')?.map((t) => t.name)).toEqual([
-        'Semiconductors',
+        'AA Semiconductors',
       ]);
       expect(byTicker.has('amd')).toBe(false);
     });
