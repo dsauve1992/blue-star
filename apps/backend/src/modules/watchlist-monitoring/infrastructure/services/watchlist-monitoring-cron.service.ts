@@ -37,6 +37,25 @@ export interface GapScanSummary {
   firstError?: unknown;
 }
 
+export function describeGapScanFailures(summary: GapScanSummary): string {
+  const firstMessage =
+    summary.firstError instanceof Error
+      ? summary.firstError.message
+      : 'Unknown error';
+  const parts: string[] = [];
+  if (summary.failedTickers > 0) {
+    parts.push(
+      `${summary.failedTickers} of ${summary.checkedTickers} tickers could not be checked`,
+    );
+  }
+  if (summary.failedWatchlists > 0) {
+    parts.push(
+      `${summary.failedWatchlists} of ${summary.watchlists} watchlists could not be loaded`,
+    );
+  }
+  return `${parts.join('; ')}: ${firstMessage}`;
+}
+
 @Injectable()
 export class WatchlistMonitoringCronService {
   private readonly logger = new Logger(WatchlistMonitoringCronService.name);
@@ -211,7 +230,7 @@ export class WatchlistMonitoringCronService {
       if (summary.failedTickers > 0 || summary.failedWatchlists > 0) {
         await this.cronJobNotificationService.notifyJobError(
           this.gapJobOptions,
-          new Error(this.describeGapScanFailures(summary)),
+          new Error(describeGapScanFailures(summary)),
         );
       }
     } catch (error) {
@@ -223,25 +242,6 @@ export class WatchlistMonitoringCronService {
         error,
       );
     }
-  }
-
-  private describeGapScanFailures(summary: GapScanSummary): string {
-    const firstMessage =
-      summary.firstError instanceof Error
-        ? summary.firstError.message
-        : 'Unknown error';
-    const parts: string[] = [];
-    if (summary.failedTickers > 0) {
-      parts.push(
-        `${summary.failedTickers} of ${summary.checkedTickers} tickers could not be checked`,
-      );
-    }
-    if (summary.failedWatchlists > 0) {
-      parts.push(
-        `${summary.failedWatchlists} of ${summary.watchlists} watchlists could not be loaded`,
-      );
-    }
-    return `${parts.join('; ')}: ${firstMessage}`;
   }
 
   async scanGaps(): Promise<GapScanSummary> {

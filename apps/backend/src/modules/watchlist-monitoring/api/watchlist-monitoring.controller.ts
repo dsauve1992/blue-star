@@ -11,6 +11,7 @@ import {
   ActivateMonitoringApiResponseDto,
   DeactivateMonitoringApiResponseDto,
   GetMonitoringStatusApiResponseDto,
+  RunGapScanApiResponseDto,
 } from './watchlist-monitoring-api.dto';
 import {
   ActivateMonitoringRequestDto,
@@ -24,7 +25,10 @@ import {
   GetMonitoringStatusRequestDto,
   GetMonitoringStatusUseCase,
 } from '../use-cases/get-monitoring-status.use-case';
-import { WatchlistMonitoringCronService } from '../infrastructure/services/watchlist-monitoring-cron.service';
+import {
+  WatchlistMonitoringCronService,
+  describeGapScanFailures,
+} from '../infrastructure/services/watchlist-monitoring-cron.service';
 import { ManualTrigger } from '../../../shared/decorators/manual-trigger.decorator';
 
 @Controller('watchlist-monitoring')
@@ -39,9 +43,22 @@ export class WatchlistMonitoringController {
 
   @Post('run-gap-scan')
   @ManualTrigger()
-  async runGapScan(): Promise<{ status: string }> {
-    await this.cronService.scanGaps();
-    return { status: 'completed' };
+  async runGapScan(): Promise<RunGapScanApiResponseDto> {
+    const summary = await this.cronService.scanGaps();
+    const counts = {
+      watchlists: summary.watchlists,
+      checkedTickers: summary.checkedTickers,
+      failedTickers: summary.failedTickers,
+      failedWatchlists: summary.failedWatchlists,
+    };
+    if (summary.failedTickers > 0 || summary.failedWatchlists > 0) {
+      return {
+        status: 'failed',
+        ...counts,
+        error: describeGapScanFailures(summary),
+      };
+    }
+    return { status: 'completed', ...counts };
   }
 
   @Get(':watchlistId')
