@@ -18,7 +18,7 @@ export class RunConsolidationAnalysisUseCase {
     const analysisDate =
       request.type === 'daily'
         ? AnalysisDate.today()
-        : AnalysisDate.forWeekly(new Date());
+        : AnalysisDate.forWeekly();
 
     await this.analysisService.runAnalysis(request.type, analysisDate);
   }
