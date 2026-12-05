@@ -65,14 +65,10 @@ describe('StockClassificationController', () => {
     expect(response.body).toEqual({ symbol: 'AAPL', industryGroup: null });
   });
 
-  it('returns a null industry group when the classifier throws', async () => {
+  it('responds 500 when the classifier throws', async () => {
     classify.mockRejectedValue(new Error('classifier offline'));
 
-    const response = await request(server())
-      .get('/stock-classification/AAPL')
-      .expect(200);
-
-    expect(response.body).toEqual({ symbol: 'AAPL', industryGroup: null });
+    await request(server()).get('/stock-classification/AAPL').expect(500);
   });
 
   it('rejects an invalid symbol with 400', async () => {
