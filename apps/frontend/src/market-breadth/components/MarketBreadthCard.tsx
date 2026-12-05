@@ -11,6 +11,7 @@ import { useMarketBreadth } from "../hooks/use-market-breadth";
 import type { BreadthGauge, BreadthState } from "../api/market-breadth.types";
 import { formatPercent } from "../utils/format-percent";
 import { formatSessionDate } from "../utils/format-session-date";
+import { isMarketBreadthStale } from "../utils/market-breadth-staleness";
 import {
   EMA10_COLOR,
   EMA20_COLOR,
@@ -53,6 +54,7 @@ interface GaugeSummaryProps {
   descriptions: Record<BreadthState, string>;
   format: (value: number) => string;
   formatGap: (gap: number) => string;
+  stale: boolean;
 }
 
 function GaugeSummary({
@@ -61,6 +63,7 @@ function GaugeSummary({
   descriptions,
   format,
   formatGap,
+  stale,
 }: GaugeSummaryProps) {
   return (
     <div className="space-y-1">
@@ -69,7 +72,7 @@ function GaugeSummary({
           {title}
         </span>
         {gauge && (
-          <Badge variant={stateBadgeVariant[gauge.state]}>
+          <Badge variant={stale ? "secondary" : stateBadgeVariant[gauge.state]}>
             {stateLabel[gauge.state]}
           </Badge>
         )}
@@ -116,10 +119,16 @@ function GaugeSummary({
 }
 
 export function MarketBreadthCard() {
-  const { data, isLoading, isError, refetch } =
+  const { data, isLoading, isError, refetch, dataUpdatedAt, errorUpdatedAt } =
     useMarketBreadth(SESSIONS_TO_SHOW);
   const sessions = data?.sessions ?? [];
   const latest = sessions.at(-1);
+  const stale = latest
+    ? isMarketBreadthStale(
+        latest.date,
+        new Date(Math.max(dataUpdatedAt, errorUpdatedAt)),
+      )
+    : false;
   const hasNoGauges = !data?.trend && !data?.newHighLow;
 
   return (
@@ -132,6 +141,7 @@ export function MarketBreadthCard() {
               <span className="text-sm text-slate-500 dark:text-slate-400">
                 As of {formatSessionDate(latest.date)}
               </span>
+              {stale && <Badge variant="warning">Stale</Badge>}
               {latest.partial && <Badge variant="warning">Partial</Badge>}
             </div>
           )}
@@ -140,6 +150,12 @@ export function MarketBreadthCard() {
           <p className="text-sm text-slate-500 dark:text-slate-400">
             Universe: {latest.universeSize} momentum leaders (uptrend-filtered),
             not the whole market
+          </p>
+        )}
+        {latest && stale && (
+          <p className="text-sm text-warning-800 dark:text-warning-200">
+            No breadth session since {formatSessionDate(latest.date)}; the
+            nightly run may have failed. The verdicts below are not current.
           </p>
         )}
       </CardHeader>
@@ -173,6 +189,7 @@ export function MarketBreadthCard() {
                 descriptions={trendDescription}
                 format={formatPercent}
                 formatGap={formatPercentGap}
+                stale={stale}
               />
               <GaugeSummary
                 title="New Highs"
@@ -180,6 +197,7 @@ export function MarketBreadthCard() {
                 descriptions={newHighLowDescription}
                 format={formatPercent}
                 formatGap={formatPercentGap}
+                stale={stale}
               />
             </div>
             <MarketBreadthChart sessions={sessions} />
