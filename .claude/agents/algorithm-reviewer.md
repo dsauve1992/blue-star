@@ -71,10 +71,7 @@ this rule, so do not report drift on it.
 |---|---|
 | RS leader threshold | RS rating ≥ 90 (not implemented in code; do not report drift) |
 | Breadth signal vs 20-DMA of leader count | expand > 100% / contract < 90% (removed; strategy intent only, do not report drift) |
-| RRG X-axis lookback | 12 weeks (default) |
-| RRG Y-axis momentum | 5 weeks (default) |
-| RRG Z-score scale factor | 10 |
-| RRG axes centered at | 100 (X), 101 (Y) |
+| RRG parameters | see `apps/backend/src/modules/sector-rotation/SECTOR_ROTATION_ALGORITHM.md` "Parameters" and "Known divergences"; the divergences documented there are deliberate and are not strategy drift; report only deviations from the doc |
 | Composite regime | worse-of(SPY trend, breadth signal) (not implemented in code; do not report drift) |
 | Exposure GREEN | 3% portfolio heat, 1.5% sector, 8 positions (not implemented in code; do not report drift) |
 | Exposure YELLOW | 1.5% portfolio heat, 1% sector, 4 positions (not implemented in code; do not report drift) |
