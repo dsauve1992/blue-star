@@ -122,121 +122,176 @@ describe('SectorRotationPersistenceServiceImpl', () => {
   });
 
   describe('computeAndSaveIncremental', () => {
-    it('queries findLatestDate scoped to the universe id', async () => {
+    const LOOKBACK_WEEKS = Math.max(
+      RRG_PARAMETERS.NORMALIZATION_WINDOW_WEEKS,
+      RRG_PARAMETERS.MOMENTUM_WEEKS,
+      RRG_PARAMETERS.RS_SMOOTHING_PERIOD,
+    );
+
+    const keyOf = (point: SectorRotationDataPoint) =>
+      `${point.sectorSymbol}@${point.date.toISOString().slice(0, 10)}`;
+    const daysBefore = (date: Date, days: number) => {
+      const result = new Date(date);
+      result.setDate(result.getDate() - days);
+      return result;
+    };
+    const lookbackStart = (latest: string) =>
+      daysBefore(new Date(`${latest}T00:00:00.000Z`), LOOKBACK_WEEKS * 7);
+    const savedKeys = () =>
+      writeRepo.saveMany.mock.calls.flatMap(([, points]) => points.map(keyOf));
+
+    async function runOnSaturday(
+      latestBySymbol: Record<string, string | null>,
+      points: Array<[string, string]>,
+    ) {
       jest.useFakeTimers();
-      jest.setSystemTime(new Date('2024-08-23T18:00:00.000Z'));
+      jest.setSystemTime(new Date('2024-08-24T18:00:00.000Z'));
       try {
-        readRepo.findLatestDate.mockResolvedValue(
-          new Date('2024-08-22T00:00:00.000Z'), // fresh — early-exit path
+        readRepo.findLatestDateBySector.mockImplementation((_id, symbol) =>
+          Promise.resolve(
+            latestBySymbol[symbol] ? new Date(latestBySymbol[symbol]) : null,
+          ),
+        );
+        calculation.calculate.mockResolvedValue(
+          SectorRotationResult.of(
+            new Date('2024-01-01T00:00:00.000Z'),
+            new Date('2024-08-23T00:00:00.000Z'),
+            points.map(([date, symbol]) =>
+              makePoint(`${date}T00:00:00.000Z`, symbol),
+            ),
+            ['XLK', 'XLF'],
+          ),
         );
 
-        await service.computeAndSaveIncremental(TECHNOLOGY_UNIVERSE);
+        await service.computeAndSaveIncremental(TECH_AND_FIN_UNIVERSE);
 
-        expect(readRepo.findLatestDate).toHaveBeenCalledWith(UNIVERSE_ID);
+        return WeekUtils.getMostRecentFriday(new Date());
       } finally {
         jest.useRealTimers();
       }
-    });
+    }
 
-    it('falls back to initializeLast52Weeks when no data exists yet', async () => {
-      jest.useFakeTimers();
-      jest.setSystemTime(new Date('2024-08-23T18:00:00.000Z'));
-      try {
-        readRepo.findLatestDate.mockResolvedValue(null);
+    it.each<{
+      name: string;
+      latestBySymbol: Record<string, string | null>;
+      points: Array<[string, string]>;
+      expectedSaved: string[];
+      calculates?: boolean;
+      expectedStart?: (lastFriday: Date) => Date;
+    }>([
+      {
+        name: 'backfills a lagging member and starts at the most-lagging one',
+        latestBySymbol: { XLK: '2024-08-12', XLF: '2024-08-05' },
+        points: [
+          ['2024-08-12', 'XLK'],
+          ['2024-08-12', 'XLF'],
+          ['2024-08-19', 'XLK'],
+          ['2024-08-19', 'XLF'],
+        ],
+        expectedSaved: ['XLF@2024-08-12', 'XLK@2024-08-19', 'XLF@2024-08-19'],
+        expectedStart: () => lookbackStart('2024-08-05'),
+      },
+      {
+        name: 'skips when every member is under 5 days old',
+        latestBySymbol: { XLK: '2024-08-22', XLF: '2024-08-20' },
+        points: [['2024-08-23', 'XLK']],
+        expectedSaved: [],
+        calculates: false,
+      },
+      {
+        name: 'runs when one member is fresh and the other is 12 days old',
+        latestBySymbol: { XLK: '2024-08-22', XLF: '2024-08-11' },
+        points: [
+          ['2024-08-16', 'XLK'],
+          ['2024-08-16', 'XLF'],
+        ],
+        expectedSaved: ['XLF@2024-08-16'],
+        expectedStart: () => lookbackStart('2024-08-11'),
+      },
+      {
+        name: 'initialises the last 52 weeks when no member has data',
+        latestBySymbol: { XLK: null, XLF: null },
+        points: [
+          ['2024-08-12', 'XLK'],
+          ['2024-08-12', 'XLF'],
+        ],
+        expectedSaved: ['XLK@2024-08-12', 'XLF@2024-08-12'],
+        expectedStart: (lastFriday) => daysBefore(lastFriday, 52 * 7),
+      },
+      {
+        name: 'leaves a null member out of the baseline and saves its points',
+        latestBySymbol: { XLK: '2024-08-12', XLF: null },
+        points: [
+          ['2024-08-12', 'XLK'],
+          ['2024-08-12', 'XLF'],
+          ['2024-08-19', 'XLK'],
+          ['2024-08-19', 'XLF'],
+        ],
+        expectedSaved: ['XLF@2024-08-12', 'XLK@2024-08-19', 'XLF@2024-08-19'],
+        expectedStart: () => lookbackStart('2024-08-12'),
+      },
+      {
+        name: 'clamps the baseline to 52 weeks for a stuck member',
+        latestBySymbol: { XLK: '2022-08-12', XLF: '2024-08-12' },
+        points: [['2024-08-19', 'XLK']],
+        expectedSaved: ['XLK@2024-08-19'],
+        expectedStart: (lastFriday) =>
+          daysBefore(lastFriday, (52 + LOOKBACK_WEEKS) * 7),
+      },
+      {
+        name: 'drops symbols that are not universe members',
+        latestBySymbol: { XLK: '2024-08-12', XLF: '2024-08-12' },
+        points: [
+          ['2024-08-19', 'XLK'],
+          ['2024-08-19', 'XLE'],
+        ],
+        expectedSaved: ['XLK@2024-08-19'],
+      },
+      {
+        name: 'does not fill a hole before the same member’s latest date',
+        latestBySymbol: { XLK: '2024-08-12', XLF: '2024-08-12' },
+        points: [
+          ['2024-08-05', 'XLF'],
+          ['2024-08-19', 'XLF'],
+          ['2024-08-19', 'XLK'],
+        ],
+        expectedSaved: ['XLF@2024-08-19', 'XLK@2024-08-19'],
+      },
+      {
+        name: 'saves nothing when no point is newer than its member’s latest date',
+        latestBySymbol: { XLK: '2024-08-12', XLF: '2024-08-12' },
+        points: [['2024-08-12', 'XLK']],
+        expectedSaved: [],
+      },
+    ])(
+      '$name',
+      async ({
+        latestBySymbol,
+        points,
+        expectedSaved,
+        calculates = true,
+        expectedStart,
+      }) => {
+        const lastFriday = await runOnSaturday(latestBySymbol, points);
 
-        const expectedEnd = WeekUtils.getMostRecentFriday(new Date());
-        const expectedStart = new Date(expectedEnd);
-        expectedStart.setDate(expectedStart.getDate() - 52 * 7);
-
-        const dataPoints = [makePoint('2024-08-19T00:00:00.000Z', 'XLK')];
-        calculation.calculate.mockResolvedValue(
-          SectorRotationResult.of(expectedStart, expectedEnd, dataPoints, [
-            'XLK',
-          ]),
-        );
-
-        await service.computeAndSaveIncremental(TECHNOLOGY_UNIVERSE);
-
-        const [, dateRange] = calculation.calculate.mock.calls[0];
-        expect(dateRange.startDate.getTime()).toBe(expectedStart.getTime());
-        expect(writeRepo.saveMany).toHaveBeenCalledWith(
+        expect(readRepo.findLatestDateBySector).toHaveBeenCalledWith(
           UNIVERSE_ID,
-          dataPoints,
+          'XLK',
         );
-      } finally {
-        jest.useRealTimers();
-      }
-    });
-
-    it('no-ops when the latest persisted data is fresher than 5 days', async () => {
-      jest.useFakeTimers();
-      jest.setSystemTime(new Date('2024-08-23T18:00:00.000Z')); // Friday
-      try {
-        readRepo.findLatestDate.mockResolvedValue(
-          new Date('2024-08-22T00:00:00.000Z'),
+        expect(readRepo.findLatestDateBySector).toHaveBeenCalledWith(
+          UNIVERSE_ID,
+          'XLF',
         );
-
-        await service.computeAndSaveIncremental(TECHNOLOGY_UNIVERSE);
-
-        expect(calculation.calculate).not.toHaveBeenCalled();
-        expect(writeRepo.saveMany).not.toHaveBeenCalled();
-      } finally {
-        jest.useRealTimers();
-      }
-    });
-
-    it('computes a fresh range and saves only NEW data points when data is stale', async () => {
-      jest.useFakeTimers();
-      jest.setSystemTime(new Date('2024-08-23T18:00:00.000Z'));
-      try {
-        const staleLatest = new Date('2024-08-09T00:00:00.000Z');
-        readRepo.findLatestDate.mockResolvedValue(staleLatest);
-
-        const olderPoint = makePoint('2024-08-09T00:00:00.000Z', 'XLK');
-        const newerPoint = makePoint('2024-08-16T00:00:00.000Z', 'XLK');
-
-        calculation.calculate.mockResolvedValue(
-          SectorRotationResult.of(
-            new Date('2024-07-01T00:00:00.000Z'),
-            new Date('2024-08-23T00:00:00.000Z'),
-            [olderPoint, newerPoint],
-            ['XLK'],
-          ),
-        );
-
-        await service.computeAndSaveIncremental(TECHNOLOGY_UNIVERSE);
-
-        expect(writeRepo.saveMany).toHaveBeenCalledWith(UNIVERSE_ID, [
-          newerPoint,
-        ]);
-      } finally {
-        jest.useRealTimers();
-      }
-    });
-
-    it('does not call saveMany when no new data points are produced', async () => {
-      jest.useFakeTimers();
-      jest.setSystemTime(new Date('2024-08-23T18:00:00.000Z'));
-      try {
-        const staleLatest = new Date('2024-08-09T00:00:00.000Z');
-        readRepo.findLatestDate.mockResolvedValue(staleLatest);
-
-        calculation.calculate.mockResolvedValue(
-          SectorRotationResult.of(
-            new Date('2024-07-01T00:00:00.000Z'),
-            new Date('2024-08-23T00:00:00.000Z'),
-            [makePoint('2024-08-09T00:00:00.000Z', 'XLK')],
-            ['XLK'],
-          ),
-        );
-
-        await service.computeAndSaveIncremental(TECHNOLOGY_UNIVERSE);
-
-        expect(writeRepo.saveMany).not.toHaveBeenCalled();
-      } finally {
-        jest.useRealTimers();
-      }
-    });
+        expect(savedKeys().sort()).toEqual([...expectedSaved].sort());
+        expect(calculation.calculate).toHaveBeenCalledTimes(calculates ? 1 : 0);
+        if (expectedStart) {
+          const [, dateRange] = calculation.calculate.mock.calls[0];
+          expect(dateRange.startDate.getTime()).toBe(
+            expectedStart(lastFriday).getTime(),
+          );
+        }
+      },
+    );
   });
 
   describe('getOrCompute', () => {
