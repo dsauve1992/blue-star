@@ -48,8 +48,9 @@ it('should add the ticker and save the watchlist', async () => {
   const existing = buildWatchlist(userId);
   mockRepo.getById.mockResolvedValue(existing);
 
-  await useCase.execute(request, authContext);
+  const result = await useCase.execute(request, authContext);
 
+  expect(result.watchlist.tickers).toContain(request.ticker);
   expect(mockRepo.save).toHaveBeenCalledWith(existing);
 });
 ```
