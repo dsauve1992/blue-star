@@ -4,7 +4,6 @@ import { ConsolidationResultRepository } from '../../domain/repositories/consoli
 import { ConsolidationResultEntity } from '../../domain/entities/consolidation-result';
 import { ConsolidationRun } from '../../domain/entities/consolidation-run';
 import { AnalysisDate } from '../../domain/value-objects/analysis-date';
-import { ConsolidationRunStatus } from '../../domain/value-objects/consolidation-run-status';
 
 interface ConsolidationResultRow {
   id: string;
@@ -16,16 +15,6 @@ interface ConsolidationResultRow {
   sector: string | null;
   industry: string | null;
   created_at: string;
-}
-
-interface ConsolidationRunRow {
-  id: string;
-  timeframe: string;
-  analysis_date: string;
-  status: string;
-  error_message: string | null;
-  created_at: string;
-  completed_at: string | null;
 }
 
 @Injectable()
@@ -100,34 +89,6 @@ export class ConsolidationResultRepositoryImpl
         createdAt: new Date(row.created_at),
       }),
     );
-  }
-
-  async getLatestRun(
-    timeframe: 'daily' | 'weekly',
-  ): Promise<ConsolidationRun | null> {
-    const result = (await this.databaseService.query(
-      `SELECT id, timeframe, analysis_date, status, error_message, created_at, completed_at
-       FROM consolidation_runs
-       WHERE timeframe = $1
-       ORDER BY analysis_date DESC, created_at DESC
-       LIMIT 1`,
-      [timeframe],
-    )) as { rows: ConsolidationRunRow[] };
-
-    if (result.rows.length === 0) {
-      return null;
-    }
-
-    const row = result.rows[0];
-    return ConsolidationRun.fromData({
-      id: row.id,
-      timeframe: row.timeframe as 'daily' | 'weekly',
-      analysisDate: AnalysisDate.of(new Date(row.analysis_date)),
-      status: row.status as ConsolidationRunStatus,
-      errorMessage: row.error_message || undefined,
-      createdAt: new Date(row.created_at),
-      completedAt: row.completed_at ? new Date(row.completed_at) : undefined,
-    });
   }
 
   async saveRun(run: ConsolidationRun): Promise<void> {

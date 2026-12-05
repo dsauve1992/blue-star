@@ -4,7 +4,6 @@ import { ThemesModule } from '../themes/themes.module';
 import { NotificationModule } from '../notification/notification.module';
 import { StockClassificationModule } from '../stock-classification/stock-classification.module';
 import { StockAnalysisController } from './api/stock-analysis.controller';
-import { QueryConsolidationAnalysisAnalyzeUseCase } from './use-cases/query-consolidation-analysis-analyze-use.case';
 import { RunConsolidationAnalysisUseCase } from './use-cases/run-consolidation-analysis.use-case';
 import { QueryRsRatingsUseCase } from './use-cases/query-rs-ratings.use-case';
 import { RunRsRatingsUseCase } from './use-cases/run-rs-ratings.use-case';
@@ -98,7 +97,6 @@ import {
     ConsolidationCronService,
     RsRatingCronService,
     MomentumLeadersCronService,
-    QueryConsolidationAnalysisAnalyzeUseCase,
     RunConsolidationAnalysisUseCase,
     QueryRsRatingsUseCase,
     RunRsRatingsUseCase,
