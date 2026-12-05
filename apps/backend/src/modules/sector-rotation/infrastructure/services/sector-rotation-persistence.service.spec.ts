@@ -93,13 +93,20 @@ describe('SectorRotationPersistenceServiceImpl', () => {
           makePoint('2024-08-19T00:00:00.000Z', 'XLF', 95, 95),
         ];
         calculation.calculate.mockResolvedValue(
-          SectorRotationResult.of(expectedStart, expectedEnd, dataPoints, [
-            'XLK',
-            'XLF',
-          ]),
+          SectorRotationResult.of(
+            expectedStart,
+            expectedEnd,
+            dataPoints,
+            ['XLK', 'XLF'],
+            ['XLE'],
+          ),
         );
 
-        await service.initializeLast52Weeks(TECH_AND_FIN_UNIVERSE);
+        const skipped = await service.initializeLast52Weeks(
+          TECH_AND_FIN_UNIVERSE,
+        );
+
+        expect(skipped).toEqual(['XLE']);
 
         expect(calculation.calculate).toHaveBeenCalledTimes(1);
         const [universe, dateRange, params] =
@@ -150,13 +157,19 @@ describe('SectorRotationPersistenceServiceImpl', () => {
 
         const dataPoints = [makePoint('2024-08-19T00:00:00.000Z', 'XLK')];
         calculation.calculate.mockResolvedValue(
-          SectorRotationResult.of(expectedStart, expectedEnd, dataPoints, [
-            'XLK',
-          ]),
+          SectorRotationResult.of(
+            expectedStart,
+            expectedEnd,
+            dataPoints,
+            ['XLK'],
+            ['XLF'],
+          ),
         );
 
-        await service.computeAndSaveIncremental(TECHNOLOGY_UNIVERSE);
+        const skipped =
+          await service.computeAndSaveIncremental(TECHNOLOGY_UNIVERSE);
 
+        expect(skipped).toEqual(['XLF']);
         const [, dateRange] = calculation.calculate.mock.calls[0];
         expect(dateRange.startDate.getTime()).toBe(expectedStart.getTime());
         expect(writeRepo.saveMany).toHaveBeenCalledWith(
@@ -176,8 +189,10 @@ describe('SectorRotationPersistenceServiceImpl', () => {
           new Date('2024-08-22T00:00:00.000Z'),
         );
 
-        await service.computeAndSaveIncremental(TECHNOLOGY_UNIVERSE);
+        const skipped =
+          await service.computeAndSaveIncremental(TECHNOLOGY_UNIVERSE);
 
+        expect(skipped).toEqual([]);
         expect(calculation.calculate).not.toHaveBeenCalled();
         expect(writeRepo.saveMany).not.toHaveBeenCalled();
       } finally {
@@ -201,11 +216,14 @@ describe('SectorRotationPersistenceServiceImpl', () => {
             new Date('2024-08-23T00:00:00.000Z'),
             [olderPoint, newerPoint],
             ['XLK'],
+            ['XLF'],
           ),
         );
 
-        await service.computeAndSaveIncremental(TECHNOLOGY_UNIVERSE);
+        const skipped =
+          await service.computeAndSaveIncremental(TECHNOLOGY_UNIVERSE);
 
+        expect(skipped).toEqual(['XLF']);
         expect(writeRepo.saveMany).toHaveBeenCalledWith(UNIVERSE_ID, [
           newerPoint,
         ]);

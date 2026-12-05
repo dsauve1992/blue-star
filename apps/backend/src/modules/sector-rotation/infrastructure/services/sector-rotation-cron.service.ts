@@ -37,7 +37,17 @@ export class SectorRotationCronService {
     try {
       for (const universe of universes) {
         try {
-          await this.persistenceService.computeAndSaveIncremental(universe);
+          const skippedMembers =
+            await this.persistenceService.computeAndSaveIncremental(universe);
+          if (skippedMembers.length > 0) {
+            failures.push(
+              `${universe.id} skipped ${skippedMembers.join(', ')}`,
+            );
+            this.logger.error(
+              `Weekly sector rotation calculation for universe ${universe.id} skipped ${skippedMembers.join(', ')}`,
+            );
+            continue;
+          }
           succeeded += 1;
           this.logger.log(
             `Weekly sector rotation calculation completed for universe ${universe.id}`,

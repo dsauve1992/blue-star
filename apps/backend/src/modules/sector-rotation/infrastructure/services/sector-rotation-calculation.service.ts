@@ -65,10 +65,8 @@ export class SectorRotationCalculationServiceImpl
       requiredLookbackWeeks,
     );
 
-    const fetchedMemberData = await this.fetchMemberData(
-      universe.members,
-      extendedDateRange,
-    );
+    const { memberData: fetchedMemberData, skippedMembers } =
+      await this.fetchMemberData(universe.members, extendedDateRange);
     const memberData = this.filterMembersWithSufficientData(
       fetchedMemberData,
       requiredLookbackWeeks,
@@ -118,6 +116,7 @@ export class SectorRotationCalculationServiceImpl
       dateRange.endDate,
       outputDataPoints,
       memberData.map((md) => md.member.symbol),
+      skippedMembers,
     );
   }
 
@@ -190,7 +189,7 @@ export class SectorRotationCalculationServiceImpl
   private async fetchMemberData(
     members: ReadonlyArray<RotationMember>,
     dateRange: DateRange,
-  ): Promise<MemberWeeklyData[]> {
+  ): Promise<{ memberData: MemberWeeklyData[]; skippedMembers: string[] }> {
     const fetchPromises = members.map((member) =>
       this.fetchSingleMember(member, dateRange),
     );
@@ -198,6 +197,7 @@ export class SectorRotationCalculationServiceImpl
     const results = await Promise.allSettled(fetchPromises);
     const memberData: MemberWeeklyData[] = [];
     const errors: string[] = [];
+    const skippedMembers: string[] = [];
 
     for (let i = 0; i < results.length; i++) {
       const result = results[i];
@@ -208,6 +208,7 @@ export class SectorRotationCalculationServiceImpl
       } else {
         const errorMessage = `Failed to fetch data for sector ${member.symbol}: ${result.reason || 'Unknown error'}`;
         errors.push(errorMessage);
+        skippedMembers.push(member.symbol);
         console.warn(errorMessage);
       }
     }
@@ -224,7 +225,7 @@ export class SectorRotationCalculationServiceImpl
       );
     }
 
-    return memberData;
+    return { memberData, skippedMembers };
   }
 
   private async fetchSingleMember(

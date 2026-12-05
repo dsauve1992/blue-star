@@ -316,6 +316,7 @@ describe('SectorRotationCalculationServiceImpl', () => {
       });
 
       expect(result.sectorSymbols).toEqual(['XLK']);
+      expect(result.skippedMembers).toEqual([]);
       for (const point of result.dataPoints) {
         expect(point.sectorSymbol).toBe('XLK');
       }
@@ -361,6 +362,7 @@ describe('SectorRotationCalculationServiceImpl', () => {
       // XLF dropped, XLK survived. sectorSymbols reflects only what could
       // actually be computed, so downstream consumers don't see ghosts.
       expect(result.sectorSymbols).toEqual(['XLK']);
+      expect(result.skippedMembers).toEqual(['XLF']);
       const seenSymbols = new Set(result.dataPoints.map((p) => p.sectorSymbol));
       expect(seenSymbols.has('XLK')).toBe(true);
       expect(seenSymbols.has('XLF')).toBe(false);
