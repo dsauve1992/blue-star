@@ -76,7 +76,6 @@ describe('QueryMomentumLeadersUseCase', () => {
     mockConsolidationRepository = {
       saveResults: jest.fn(),
       getLatestResults: jest.fn(),
-      getLatestRun: jest.fn(),
       saveRun: jest.fn(),
     };
     mockThemes = { execute: jest.fn().mockResolvedValue(new Map()) };

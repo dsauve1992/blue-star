@@ -9,11 +9,6 @@ import {
 } from '@nestjs/common';
 import { Public } from '../../auth/auth.module';
 import {
-  QueryConsolidationAnalysisAnalyzeUseCase,
-  QueryConsolidationAnalysisRequestDto,
-  QueryConsolidationAnalysisResponseDto,
-} from '../use-cases/query-consolidation-analysis-analyze-use.case';
-import {
   RunConsolidationAnalysisRequestDto,
   RunConsolidationAnalysisUseCase,
 } from '../use-cases/run-consolidation-analysis.use-case';
@@ -41,7 +36,6 @@ import { ManualTrigger } from '../../../shared/decorators/manual-trigger.decorat
 @Controller('stock-analysis')
 export class StockAnalysisController {
   constructor(
-    private readonly analyzeConsolidationsUseCase: QueryConsolidationAnalysisAnalyzeUseCase,
     private readonly runConsolidationAnalysisUseCase: RunConsolidationAnalysisUseCase,
     private readonly queryRsRatingsUseCase: QueryRsRatingsUseCase,
     private readonly runRsRatingsUseCase: RunRsRatingsUseCase,
@@ -62,24 +56,6 @@ export class StockAnalysisController {
   async runMomentumLeaders(): Promise<{ message: string }> {
     await this.runMomentumLeadersUseCase.execute();
     return { message: 'Momentum leaders scan completed' };
-  }
-
-  @Get('consolidations')
-  @Public()
-  async analyzeConsolidations(
-    @Query('type') type: 'daily' | 'weekly',
-  ): Promise<QueryConsolidationAnalysisResponseDto> {
-    if (!type || (type !== 'daily' && type !== 'weekly')) {
-      throw new BadRequestException(
-        'Type query parameter is required and must be either "daily" or "weekly"',
-      );
-    }
-
-    const request: QueryConsolidationAnalysisRequestDto = {
-      type,
-    };
-
-    return await this.analyzeConsolidationsUseCase.execute(request);
   }
 
   @Post('consolidations/run')

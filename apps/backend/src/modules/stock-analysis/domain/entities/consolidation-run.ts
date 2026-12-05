@@ -1,16 +1,6 @@
 import { AnalysisDate } from '../value-objects/analysis-date';
 import { ConsolidationRunStatus } from '../value-objects/consolidation-run-status';
 
-export interface ConsolidationRunData {
-  id: string;
-  timeframe: 'daily' | 'weekly';
-  analysisDate: AnalysisDate;
-  status: ConsolidationRunStatus;
-  errorMessage?: string;
-  createdAt: Date;
-  completedAt?: Date;
-}
-
 export class ConsolidationRun {
   private constructor(
     public readonly id: string,
@@ -34,18 +24,6 @@ export class ConsolidationRun {
       new Date(),
       undefined,
       undefined,
-    );
-  }
-
-  static fromData(data: ConsolidationRunData): ConsolidationRun {
-    return new ConsolidationRun(
-      data.id,
-      data.timeframe,
-      data.analysisDate,
-      data.status,
-      data.createdAt,
-      data.errorMessage,
-      data.completedAt,
     );
   }
 

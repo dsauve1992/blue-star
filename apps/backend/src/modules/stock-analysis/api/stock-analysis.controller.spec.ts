@@ -12,7 +12,6 @@ import { Strategy } from 'passport-custom';
 import request from 'supertest';
 import { AuthGuard } from '../../auth/auth.guard';
 import { DomainErrorFilter } from '../../../common/filters/domain-error.filter';
-import { QueryConsolidationAnalysisAnalyzeUseCase } from '../use-cases/query-consolidation-analysis-analyze-use.case';
 import { QueryIndustryGroupRatingsUseCase } from '../use-cases/query-industry-group-ratings.use-case';
 import { QueryIndustryGroupsUseCase } from '../use-cases/query-industry-groups.use-case';
 import { QueryMomentumLeadersUseCase } from '../use-cases/query-momentum-leaders.use-case';
@@ -43,10 +42,6 @@ describe('StockAnalysisController', () => {
       controllers: [StockAnalysisController],
       providers: [
         { provide: APP_FILTER, useClass: DomainErrorFilter },
-        {
-          provide: QueryConsolidationAnalysisAnalyzeUseCase,
-          useValue: { execute: jest.fn() },
-        },
         {
           provide: RunConsolidationAnalysisUseCase,
           useValue: { execute: jest.fn() },
@@ -95,16 +90,6 @@ describe('StockAnalysisController', () => {
     await request(server)
       .post('/stock-analysis/momentum-leaders/run')
       .expect(500);
-  });
-
-  it('returns 400 when consolidations type is missing', async () => {
-    const response = await request(server)
-      .get('/stock-analysis/consolidations')
-      .expect(400);
-
-    expect((response.body as { message: string }).message).toContain(
-      '"daily" or "weekly"',
-    );
   });
 
   it('returns 400 when rs-ratings symbols is empty', async () => {
@@ -174,10 +159,6 @@ describe('StockAnalysisController authentication', () => {
       providers: [
         RejectingJwtStrategy,
         { provide: APP_GUARD, useClass: AuthGuard },
-        {
-          provide: QueryConsolidationAnalysisAnalyzeUseCase,
-          useValue: execute,
-        },
         { provide: RunConsolidationAnalysisUseCase, useValue: execute },
         { provide: QueryRsRatingsUseCase, useValue: execute },
         { provide: RunRsRatingsUseCase, useValue: execute },
