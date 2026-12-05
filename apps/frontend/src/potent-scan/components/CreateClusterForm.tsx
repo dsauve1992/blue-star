@@ -49,6 +49,7 @@ export function CreateClusterForm({
           <Label htmlFor="cluster-name">Name</Label>
           <Input
             id="cluster-name"
+            autoFocus
             value={name}
             onChange={(e) => setName(e.target.value)}
             required
