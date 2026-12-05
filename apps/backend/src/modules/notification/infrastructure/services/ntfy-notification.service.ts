@@ -6,6 +6,7 @@ import {
 } from '../../domain/services/notification.service';
 
 const NTFY_TIMEOUT_MS = 10_000;
+const TOPIC_SUFFIX_PATTERN = /^[a-zA-Z0-9_-]{1,40}$/;
 
 interface NtfyRequest {
   topic: string;
@@ -19,16 +20,26 @@ interface NtfyRequest {
 export class NtfyNotificationService implements NotificationService {
   private readonly baseUrl: string;
   private readonly apiKey?: string;
+  private readonly topicSuffix?: string;
 
   constructor(private readonly configService: ConfigService) {
     this.baseUrl =
       this.configService.get<string>('NTFY_BASE_URL') || 'https://ntfy.sh';
     this.apiKey = this.configService.get<string>('NTFY_API_KEY');
+    const topicSuffix = this.configService.get<string>('NTFY_TOPIC_SUFFIX');
+    if (topicSuffix && !TOPIC_SUFFIX_PATTERN.test(topicSuffix)) {
+      throw new Error(
+        'NTFY_TOPIC_SUFFIX must match [a-zA-Z0-9_-] and be at most 40 characters',
+      );
+    }
+    this.topicSuffix = topicSuffix || undefined;
   }
 
   async send(request: SendNotificationRequest): Promise<void> {
     const payload: NtfyRequest = {
-      topic: request.topic.value,
+      topic: this.topicSuffix
+        ? `${request.topic.value}-${this.topicSuffix}`
+        : request.topic.value,
       message: request.message.value,
     };
 
