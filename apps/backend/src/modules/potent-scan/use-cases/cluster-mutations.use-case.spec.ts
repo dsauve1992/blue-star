@@ -1,10 +1,16 @@
 import { Test } from '@nestjs/testing';
 import { UuidGeneratorService } from '../../../shared/services/uuid-generator.service';
 import { Symbol } from '../../../shared/value-objects/symbol';
-import { CLUSTER_REPOSITORY } from '../constants/tokens';
+import { CLUSTER_REPOSITORY, DAILY_BAR_PROVIDER } from '../constants/tokens';
 import type { ClusterRepository } from '../domain/repositories/cluster.repository.interface';
+import type { DailyBarProvider } from '../domain/services/daily-bar-provider.service';
 import { ClusterId } from '../domain/value-objects/cluster-id';
-import { NotFoundError, StateError } from '../domain/domain-errors';
+import { SessionDate } from '../domain/value-objects/session-date';
+import {
+  InvariantError,
+  NotFoundError,
+  StateError,
+} from '../domain/domain-errors';
 import { CLUSTER_ID, cluster, clusterMember, memberId } from '../test/fixtures';
 import { AddClusterMemberUseCase } from './add-cluster-member.use-case';
 import { RemoveClusterMemberUseCase } from './remove-cluster-member.use-case';
@@ -15,6 +21,7 @@ describe('Cluster mutation use cases', () => {
   const NOW = new Date('2026-11-27T15:00:00.000Z');
   const clusterId = ClusterId.of(CLUSTER_ID);
   let repository: jest.Mocked<ClusterRepository>;
+  let bars: jest.Mocked<DailyBarProvider>;
   let addMember: AddClusterMemberUseCase;
   let removeMember: RemoveClusterMemberUseCase;
   let closeCluster: CloseClusterUseCase;
@@ -27,6 +34,16 @@ describe('Cluster mutation use cases', () => {
       findById: jest.fn().mockResolvedValue(cluster()),
       findAll: jest.fn(),
     };
+    bars = {
+      dailyBarsSince: jest.fn().mockResolvedValue([
+        {
+          date: SessionDate.of('2026-11-27'),
+          high: 11,
+          low: 9,
+          close: 10,
+        },
+      ]),
+    };
     const module = await Test.createTestingModule({
       providers: [
         AddClusterMemberUseCase,
@@ -34,6 +51,7 @@ describe('Cluster mutation use cases', () => {
         CloseClusterUseCase,
         UpdateClusterUseCase,
         { provide: CLUSTER_REPOSITORY, useValue: repository },
+        { provide: DAILY_BAR_PROVIDER, useValue: bars },
       ],
     }).compile();
     addMember = module.get(AddClusterMemberUseCase);
@@ -55,6 +73,11 @@ describe('Cluster mutation use cases', () => {
     await addMember.execute({ clusterId, ticker: Symbol.of('CCC') });
 
     expect(repository.findById).toHaveBeenNthCalledWith(1, clusterId);
+    expect(bars.dailyBarsSince).toHaveBeenNthCalledWith(
+      1,
+      Symbol.of('CCC'),
+      SessionDate.of('2026-11-13'),
+    );
     expect(repository.save).toHaveBeenNthCalledWith(
       1,
       cluster({
@@ -65,6 +88,34 @@ describe('Cluster mutation use cases', () => {
         ],
       }),
     );
+  });
+
+  it('should refuse a ticker with no recent daily bars', async () => {
+    bars.dailyBarsSince.mockResolvedValue([]);
+
+    await expect(
+      addMember.execute({ clusterId, ticker: Symbol.of('NVDAX') }),
+    ).rejects.toThrow(
+      new InvariantError(
+        'No daily bars for NVDAX in the last 14 days: cannot track it',
+      ),
+    );
+    expect(repository.save).not.toHaveBeenCalled();
+  });
+
+  it('should refuse a ticker when the bar provider fails', async () => {
+    bars.dailyBarsSince.mockRejectedValue(
+      new Error('No historical data found for symbol NVDAX'),
+    );
+
+    await expect(
+      addMember.execute({ clusterId, ticker: Symbol.of('NVDAX') }),
+    ).rejects.toThrow(
+      new InvariantError(
+        'No daily bars for NVDAX in the last 14 days: cannot track it (No historical data found for symbol NVDAX)',
+      ),
+    );
+    expect(repository.save).not.toHaveBeenCalled();
   });
 
   it('should save the cluster with the member soft-removed', async () => {
