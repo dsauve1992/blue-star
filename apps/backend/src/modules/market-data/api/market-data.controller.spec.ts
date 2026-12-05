@@ -6,35 +6,26 @@ import request from 'supertest';
 import { DomainErrorFilter } from '../../../common/filters/domain-error.filter';
 import { GetChartDataUseCase } from '../use-cases/get-chart-data.use-case';
 import { GetCompanyProfileUseCase } from '../use-cases/get-company-profile.use-case';
-import { GetHistoricalDataUseCase } from '../use-cases/get-historical-data.use-case';
-import { GetIntradayDataUseCase } from '../use-cases/get-intraday-data.use-case';
 import { MarketDataApiMapper } from './market-data-api.mapper';
 import { MarketDataController } from './market-data.controller';
 
 describe('MarketDataController', () => {
   let app: INestApplication;
-  const historical = jest.fn();
   const profile = jest.fn();
   const chart = jest.fn();
-  const intraday = jest.fn();
   const server = () => app.getHttpServer() as Server;
   const messageOf = (response: request.Response) =>
     (response.body as { message: string }).message;
   const upstreamError = () => new Error('TradingView chart error: timeout');
 
   beforeEach(async () => {
-    [historical, profile, chart, intraday].forEach((mock) => mock.mockReset());
+    [profile, chart].forEach((mock) => mock.mockReset());
     const moduleRef = await Test.createTestingModule({
       controllers: [MarketDataController],
       providers: [
         MarketDataApiMapper,
-        {
-          provide: GetHistoricalDataUseCase,
-          useValue: { execute: historical },
-        },
         { provide: GetCompanyProfileUseCase, useValue: { execute: profile } },
         { provide: GetChartDataUseCase, useValue: { execute: chart } },
-        { provide: GetIntradayDataUseCase, useValue: { execute: intraday } },
         { provide: APP_FILTER, useClass: DomainErrorFilter },
       ],
     }).compile();
@@ -51,26 +42,6 @@ describe('MarketDataController', () => {
 
     await request(server())
       .get('/market-data/chart?symbol=AAPL&exchange=NASDAQ&interval=D')
-      .expect(500);
-  });
-
-  it('returns 500 when the historical use case fails upstream', async () => {
-    historical.mockRejectedValue(upstreamError());
-
-    await request(server())
-      .get(
-        '/market-data/historical?symbol=AAPL&startDate=2026-01-01&endDate=2026-02-01',
-      )
-      .expect(500);
-  });
-
-  it('returns 500 when the intraday use case fails upstream', async () => {
-    intraday.mockRejectedValue(upstreamError());
-
-    await request(server())
-      .get(
-        '/market-data/intraday?symbol=AAPL&startDate=2026-01-01&endDate=2026-01-02',
-      )
       .expect(500);
   });
 
@@ -152,26 +123,13 @@ describe('MarketDataController', () => {
     },
   );
 
-  it('returns 400 with the validation message for malformed dates', async () => {
-    const response = await request(server())
-      .get(
-        '/market-data/historical?symbol=AAPL&startDate=garbage&endDate=2026-02-01',
-      )
-      .expect(400);
-
-    expect(messageOf(response)).toContain('Dates must be valid');
-    expect(historical).not.toHaveBeenCalled();
-  });
-
   it('returns 400 with the validation message for a malformed symbol', async () => {
     const response = await request(server())
-      .get(
-        '/market-data/historical?symbol=AA%20PL!&startDate=2026-01-01&endDate=2026-02-01',
-      )
+      .get('/market-data/profile?symbol=AA%20PL!')
       .expect(400);
 
     expect(messageOf(response)).toContain('Invalid symbol format');
-    expect(historical).not.toHaveBeenCalled();
+    expect(profile).not.toHaveBeenCalled();
   });
 
   it('passes default interval and bars to the chart use case', async () => {
@@ -195,8 +153,6 @@ describe('MarketDataController', () => {
 
   describe('includeExtendedHours', () => {
     const chartQuery = '/market-data/chart?symbol=AAPL&exchange=NASDAQ';
-    const intradayQuery =
-      '/market-data/intraday?symbol=AAPL&startDate=2026-01-01&endDate=2026-01-02';
     const extendedHoursMessage =
       'includeExtendedHours must be one of true, false, 1, 0, yes, no';
 
@@ -209,32 +165,18 @@ describe('MarketDataController', () => {
           pricePoints: [],
         },
       });
-      intraday.mockResolvedValue({
-        historicalData: {
-          symbol: 'AAPL',
-          dateRange: {
-            startDate: new Date('2026-01-01'),
-            endDate: new Date('2026-01-02'),
-          },
-          pricePoints: [],
-        },
-      });
     });
 
-    it.each([
-      ['chart', chartQuery, chart],
-      ['intraday', intradayQuery, intraday],
-    ])(
-      'returns 400 for a repeated %s parameter',
-      async (_name, path, handler) => {
-        const response = await request(server())
-          .get(`${path}&includeExtendedHours=true&includeExtendedHours=false`)
-          .expect(400);
+    it('returns 400 for a repeated parameter', async () => {
+      const response = await request(server())
+        .get(
+          `${chartQuery}&includeExtendedHours=true&includeExtendedHours=false`,
+        )
+        .expect(400);
 
-        expect(messageOf(response)).toBe(extendedHoursMessage);
-        expect(handler).not.toHaveBeenCalled();
-      },
-    );
+      expect(messageOf(response)).toBe(extendedHoursMessage);
+      expect(chart).not.toHaveBeenCalled();
+    });
 
     it('returns 400 for an unrecognised value', async () => {
       const response = await request(server())
@@ -255,30 +197,20 @@ describe('MarketDataController', () => {
       );
     });
 
-    it('defaults to true on chart and false on intraday when absent', async () => {
+    it('defaults to true when absent', async () => {
       await request(server()).get(chartQuery).expect(200);
-      await request(server()).get(intradayQuery).expect(200);
 
       expect(chart).toHaveBeenCalledWith(
         expect.objectContaining({ includeExtendedHours: true }),
-      );
-      expect(intraday).toHaveBeenCalledWith(
-        expect.objectContaining({ includeExtendedHours: false }),
       );
     });
 
-    it('treats an empty value as true on both endpoints', async () => {
+    it('treats an empty value as true', async () => {
       await request(server())
         .get(`${chartQuery}&includeExtendedHours=`)
         .expect(200);
-      await request(server())
-        .get(`${intradayQuery}&includeExtendedHours=`)
-        .expect(200);
 
       expect(chart).toHaveBeenCalledWith(
-        expect.objectContaining({ includeExtendedHours: true }),
-      );
-      expect(intraday).toHaveBeenCalledWith(
         expect.objectContaining({ includeExtendedHours: true }),
       );
     });
