@@ -122,10 +122,12 @@ export default function Watchlist() {
   const handleCreateWatchlist = useCallback(
     async (name: string) => {
       try {
+        setActionError(null);
         const response = await createWatchlist.mutateAsync({ name });
         setSelectedWatchlistId(response.watchlistId);
       } catch (err) {
         console.error("Failed to create watchlist:", err);
+        setActionError("Could not create the watchlist. Please try again.");
         throw err;
       }
     },
@@ -159,12 +161,14 @@ export default function Watchlist() {
   const handleRenameWatchlist = useCallback(
     async (watchlistId: string, name: string) => {
       try {
+        setActionError(null);
         await renameWatchlist.mutateAsync({
           watchlistId,
           request: { name },
         });
       } catch (err) {
         console.error("Failed to rename watchlist:", err);
+        setActionError("Could not rename the watchlist. Please try again.");
         throw err;
       }
     },
