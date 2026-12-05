@@ -125,7 +125,7 @@ export function ChartPanel({
     <main className="flex-1 flex flex-col min-w-0">
       <div className="flex-1 flex flex-col min-h-0 p-4 gap-2 overflow-hidden">
         {selectedTicker && symbol && (
-          <div className="flex-shrink-0 flex items-center gap-3 px-1 py-1">
+          <div className="flex-shrink-0 flex flex-wrap items-center gap-x-3 gap-y-1 px-1 py-1">
             <h2 className="text-xl font-bold text-white">{symbol}</h2>
             {sectorName && (
               <span className="text-xs text-slate-400">
@@ -138,11 +138,16 @@ export function ChartPanel({
                 )}
               </span>
             )}
-            {quadrant && (
-              <span
-                className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium border ${getQuadrantColor(quadrant)}`}
-              >
-                {quadrant}
+            {industryGroup && quadrant && (
+              <span className="inline-flex items-center gap-1.5">
+                <span className="text-xs text-slate-400">
+                  Group: <span className="text-slate-300">{industryGroup}</span>
+                </span>
+                <span
+                  className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium border ${getQuadrantColor(quadrant)}`}
+                >
+                  {quadrant}
+                </span>
               </span>
             )}
           </div>
