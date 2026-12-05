@@ -133,10 +133,12 @@ export class CachedMarketDataService implements MarketDataService {
     );
     const earliestCachedDate = sortedCache[0].date;
     const latestCachedDate = sortedCache[sortedCache.length - 1].date;
-    const startDateTime = dateRange.startDate.getTime();
     const endDateTime = dateRange.endDate.getTime();
 
-    if (earliestCachedDate.getTime() > startDateTime) {
+    if (
+      earliestCachedDate.getTime() >
+      this.firstPossibleBarTime(dateRange.startDate, interval)
+    ) {
       return false;
     }
 
@@ -168,6 +170,25 @@ export class CachedMarketDataService implements MarketDataService {
     }
 
     return true;
+  }
+
+  private firstPossibleBarTime(
+    start: Date,
+    interval: '1d' | '1wk' | '1mo',
+  ): number {
+    const year = start.getUTCFullYear();
+    const month = start.getUTCMonth();
+    const day = start.getUTCDate();
+
+    if (interval === '1wk') {
+      return Date.UTC(year, month, day + 6);
+    }
+    if (interval === '1mo') {
+      return Date.UTC(year, day === 1 ? month : month + 1, 1);
+    }
+    const weekday = start.getUTCDay();
+    const daysToMonday = weekday === 6 ? 2 : weekday === 0 ? 1 : 0;
+    return Date.UTC(year, month, day + daysToMonday);
   }
 
   private maxStalenessDaysFor(interval: '1d' | '1wk' | '1mo'): number {
