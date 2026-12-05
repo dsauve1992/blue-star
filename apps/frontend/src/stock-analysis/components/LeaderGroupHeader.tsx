@@ -14,10 +14,10 @@ export function LeaderGroupHeader({
 
   return (
     <div
-      className={`flex flex-wrap items-center gap-2 gap-y-0.5 min-w-0 text-xs md:flex-nowrap ${className}`}
+      className={`flex flex-wrap items-center gap-2 gap-y-0.5 min-w-0 text-xs lg:flex-nowrap ${className}`}
     >
       <span
-        className="basis-full font-semibold text-slate-200 md:basis-auto md:truncate"
+        className="basis-full font-semibold text-slate-200 lg:basis-auto lg:truncate"
         title={group.label}
       >
         {group.label}
