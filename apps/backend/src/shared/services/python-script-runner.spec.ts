@@ -16,8 +16,17 @@ describe('PythonScriptRunner', () => {
     appDir = mkdtempSync(join(tmpdir(), 'python-runner-'));
   });
 
+  const originalEnv = {
+    DB_PASSWORD: process.env.DB_PASSWORD,
+    HTTPS_PROXY: process.env.HTTPS_PROXY,
+  };
+
   afterEach(() => {
     rmSync(appDir, { recursive: true, force: true });
+    for (const [key, value] of Object.entries(originalEnv)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
   });
 
   function runnerFor(source: string): PythonScriptRunner {
@@ -42,6 +51,22 @@ describe('PythonScriptRunner', () => {
 
     expect(JSON.parse(stdout)).toEqual([argument, '--bars=5']);
     expect(existsSync(pwned)).toBe(false);
+  });
+
+  it('passes only allowlisted environment variables to the child', async () => {
+    process.env.DB_PASSWORD = 'secret-sentinel';
+    process.env.HTTPS_PROXY = 'http://proxy.sentinel:3128';
+    const runner = runnerFor(
+      'import json, os\nprint(json.dumps(dict(os.environ)))',
+    );
+
+    const { stdout } = await runner.run([], OPTIONS);
+
+    const childEnv = JSON.parse(stdout) as Record<string, string>;
+    expect(childEnv).not.toHaveProperty('DB_PASSWORD');
+    expect(childEnv.PATH).toBe(process.env.PATH);
+    expect(childEnv.HTTPS_PROXY).toBe('http://proxy.sentinel:3128');
+    expect(childEnv.PYTHONUNBUFFERED).toBe('1');
   });
 
   it('reports a timeout', async () => {
