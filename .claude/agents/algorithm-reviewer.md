@@ -36,7 +36,6 @@ Python screeners spawned by the backend.
   RS-rating universe (the weekly leader-count gauge was removed from `leader-scan`)
 - `leader-scan` — leader screening orchestration
 - `performance` — P&L / returns math
-- `position` — quantity accumulation, cost basis, stop logic, realized/unrealized P&L
 
 **Python** (in scope for you — out of scope for backend-auditor):
 - `apps/screener/rs_rating_service.py` — IBD-style RS rating (weighted percentile)
@@ -131,8 +130,6 @@ These looked risky on a prior scan. Confirm or clear each by reading the code:
   host; EMA multiplier correctness.
 - `market-regime/infrastructure/services/market-regime-cron.service.ts` — RS≥90 count,
   20-day MA window (does it have 20 points? off-by-one?), regime derivation.
-- `position/domain/entities/position.ts` — money/qty as IEEE-754 `number`; any rounding
-  or cost-basis/P&L computation precision.
 - `market-data/infrastructure/repositories/market-data-cache.repository.ts` — adjusted
   vs unadjusted close under one column; stale data if the source changes.
 - `apps/screener/rs_rating_service.py` — percentile tie handling; empty-filtered-list
