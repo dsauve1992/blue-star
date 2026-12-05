@@ -6,7 +6,7 @@ import { MarketDataCacheRepository } from '../../domain/repositories/market-data
 import { Interval } from '../../domain/services/market-data.service';
 
 interface CacheRow {
-  date: Date;
+  date: string;
   open: number;
   high: number;
   low: number;
@@ -27,7 +27,7 @@ export class MarketDataCacheRepositoryImpl
     interval: Interval,
   ): Promise<PricePoint[]> {
     const query = `
-      SELECT date, open, high, low, close, volume
+      SELECT date::text AS date, open, high, low, close, volume
       FROM market_data_cache
       WHERE symbol = $1
         AND interval = $2
@@ -45,7 +45,7 @@ export class MarketDataCacheRepositoryImpl
 
     return result.rows.map((row: CacheRow) =>
       PricePoint.of(
-        new Date(row.date),
+        new Date(`${row.date}T00:00:00Z`),
         Number(row.open),
         Number(row.high),
         Number(row.low),
