@@ -7,6 +7,7 @@ import type { MarketHealthRepository } from '../domain/repositories/market-healt
 import { MarketHealth } from '../domain/entities/market-health.entity';
 import { MarketHealthStatus } from '../domain/value-objects/market-health-status';
 import { MARKET_HEALTH_REPOSITORY } from '../constants/tokens';
+import { lastClosedSessionDate } from '../../../shared/utils/market-clock';
 
 export type ComputeMarketHealthResponseDto = MarketHealth;
 
@@ -22,14 +23,13 @@ export class ComputeMarketHealthUseCase {
   ) {}
 
   async execute(): Promise<ComputeMarketHealthResponseDto> {
-    const yesterday = new Date();
-    yesterday.setDate(yesterday.getDate() - 1);
-    yesterday.setHours(23, 59, 59, 999);
-
-    const ninetyDaysAgo = new Date();
-    ninetyDaysAgo.setDate(ninetyDaysAgo.getDate() - 90);
-
-    const dateRange = DateRange.of(ninetyDaysAgo, yesterday);
+    const now = new Date();
+    const session = lastClosedSessionDate(now);
+    const endDate = new Date(
+      Math.min(Date.parse(`${session}T23:59:59.999Z`), now.getTime()),
+    );
+    const startDate = new Date(endDate.getTime() - 90 * 24 * 60 * 60 * 1000);
+    const dateRange = DateRange.of(startDate, endDate);
     const { historicalData } = await this.getHistoricalData.execute({
       symbol: this.spySymbol,
       dateRange,
