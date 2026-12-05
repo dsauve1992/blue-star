@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-Blue Star is a financial trading platform with position management, watchlists, stock analysis, sector rotation tracking, and fundamental analysis. It's a TypeScript/Python monorepo deployed to a Raspberry Pi via Docker.
+Blue Star is a financial trading platform with watchlists, stock analysis, sector rotation tracking, and fundamental analysis. It's a TypeScript/Python monorepo deployed to a Raspberry Pi via Docker.
 
 ## Common Commands
 
@@ -39,7 +39,7 @@ npm run test
 cd apps/backend && npm test
 
 # Run a single backend test file
-cd apps/backend && npx jest src/position/use-cases/open-position.use-case.spec.ts
+cd apps/backend && npx jest src/modules/watchlist/use-cases/__tests__/add-ticker-to-watchlist.use-case.spec.ts
 
 # Run backend tests in watch mode
 cd apps/backend && npx jest --watch
@@ -68,7 +68,7 @@ npx tsc --noEmit && npm run lint && npm run test
 ### Database
 
 - PostgreSQL with `db-migrate` (SQL migrations in `apps/backend/migrations/sqls/`)
-- UUID primary keys; event sourcing: `positions` + `position_events` tables
+- UUID primary keys
 - Local dev runs Postgres in Docker via `apps/backend/docker-compose.yml` (port 5432, db `blue_star_db`). Start it with `npm run db:up --workspace=backend`; none of the dev scripts start it.
 
 ### Deployment

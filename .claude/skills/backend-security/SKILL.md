@@ -15,7 +15,7 @@ The global `AuthGuard` populates `req.user` and proves the caller is **logged in
 proves **nothing** about whether they own the resource they're acting on. Ownership is a
 separate, explicit check that every use case must perform itself.
 
-> A logged-in user passing someone else's `watchlistId` / `positionId` is the default
+> A logged-in user passing someone else's `watchlistId` is the default
 > attack. If a handler takes an id from the client and doesn't check ownership, it is an
 > IDOR (Insecure Direct Object Reference), full stop.
 
@@ -31,8 +31,8 @@ any watchlist by guessing an id. That's the bug this skill exists to prevent.
    brand-new resource owned by the caller) don't need a lookup, but they must still set
    ownership from `authContext`, never from the request body.
 
-2. **Trust ids from the client only after an ownership check.** A `watchlistId` /
-   `positionId` in a path param or body is attacker-controlled. Load the resource, then
+2. **Trust ids from the client only after an ownership check.** A `watchlistId`
+   in a path param or body is attacker-controlled. Load the resource, then
    compare `resource.userId.value === authContext.userId.value` before using it.
 
 3. **Child resources derive ownership from their parent aggregate.** Don't trust a child

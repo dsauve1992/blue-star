@@ -20,7 +20,7 @@ Three test types, each targeting a different layer.
 - **Read use cases:** assert on the return value
 - Exact assertions: `toEqual` with full objects, not `expect.objectContaining`
 - Use `toHaveBeenNthCalledWith` over separate `toHaveBeenCalledTimes` + `toHaveBeenCalledWith`
-- Test names: behavior-focused — `"should create and save a position with the correct data"`
+- Test names: behavior-focused — `"should add the ticker and save the watchlist"`
 
 **Setup pattern:**
 ```typescript
@@ -28,28 +28,29 @@ beforeEach(async () => {
   mockRepo = {
     save: jest.fn().mockResolvedValue(undefined),
     getById: jest.fn(),
-  } as jest.Mocked<PositionWriteRepository>;
+    delete: jest.fn(),
+  } as jest.Mocked<WatchlistWriteRepository>;
 
   const module = await Test.createTestingModule({
     providers: [
-      MyUseCase,
-      { provide: REPO_TOKEN, useValue: mockRepo },
+      AddTickerToWatchlistUseCase,
+      { provide: WATCHLIST_WRITE_REPOSITORY, useValue: mockRepo },
     ],
   }).compile();
 
-  useCase = module.get<MyUseCase>(MyUseCase);
+  useCase = module.get<AddTickerToWatchlistUseCase>(AddTickerToWatchlistUseCase);
 });
 ```
 
 **Write use case assertion (assert on the saved entity):**
 ```typescript
-it('should create and save a position with the correct data', async () => {
-  jest.spyOn(UuidGeneratorService, 'generate').mockReturnValue('test-uuid-123');
+it('should add the ticker and save the watchlist', async () => {
+  const existing = buildWatchlist(userId);
+  mockRepo.getById.mockResolvedValue(existing);
 
   await useCase.execute(request, authContext);
 
-  const expectedPosition = Position.fromEvents(PositionId.of('test-uuid-123'), userId, [...]);
-  expect(mockRepo.save).toHaveBeenCalledWith(expectedPosition);
+  expect(mockRepo.save).toHaveBeenCalledWith(existing);
 });
 ```
 
@@ -61,7 +62,7 @@ it('should create and save a position with the correct data', async () => {
 
 **Rules:**
 - `beforeAll` for module/DB setup, `afterAll` to close module
-- `beforeEach`: `DELETE FROM` dependent tables first (e.g. `position_events` before `positions`)
+- `beforeEach`: `DELETE FROM` dependent tables first (e.g. `watchlist_tickers` before `watchlists`)
 - Compare value objects with `toEqual(Ticker.of('AAPL'))` — never unwrap `.value` in assertions
 - `findById` returns `null` when not found; `getById` throws `NotFoundError`
 - Type-assert raw DB rows: `const row = result.rows[0] as MyRowType`
@@ -74,26 +75,28 @@ beforeAll(async () => {
     imports: [await ConfigModule.forRoot({ isGlobal: true })],
     providers: [
       DatabaseService,
-      { provide: 'REPO_TOKEN', useClass: PostgresMyRepository },
+      { provide: WATCHLIST_WRITE_REPOSITORY, useClass: WatchlistWriteRepository },
+      { provide: WATCHLIST_READ_REPOSITORY, useClass: WatchlistReadRepository },
     ],
   }).compile();
   await module.init();
-  repository = module.get('REPO_TOKEN');
+  repository = module.get<IWatchlistWriteRepository>(WATCHLIST_WRITE_REPOSITORY);
+  readRepository = module.get<IWatchlistReadRepository>(WATCHLIST_READ_REPOSITORY);
   databaseService = module.get(DatabaseService);
 });
 
 afterAll(async () => { await module.close(); });
 
 beforeEach(async () => {
-  await databaseService.query('DELETE FROM position_events');
-  await databaseService.query('DELETE FROM positions');
+  await databaseService.query('DELETE FROM watchlist_tickers');
+  await databaseService.query('DELETE FROM watchlists');
 });
 ```
 
 **Read repository pattern (insert raw SQL, assert via repository):**
 ```typescript
-it('should return null when position not found', async () => {
-  const result = await repository.findById(PositionId.of('non-existent-id'));
+it('should return null when watchlist not found', async () => {
+  const result = await readRepository.findById(WatchlistId.of('11111111-1111-4111-8111-111111111111'));
   expect(result).toBeNull();
 });
 ```
@@ -113,18 +116,18 @@ it('should return null when position not found', async () => {
 **Setup pattern:**
 ```typescript
 beforeEach(async () => {
-  mockUseCase = { execute: jest.fn() } as jest.Mocked<OpenPositionUseCase>;
-  mockMapper = { mapOpenPositionResponse: jest.fn() } as jest.Mocked<PositionApiMapper>;
+  mockUseCase = { execute: jest.fn() } as jest.Mocked<CreateWatchlistUseCase>;
+  mockMapper = { mapCreateWatchlistResponse: jest.fn() } as jest.Mocked<WatchlistApiMapper>;
 
   const module = await Test.createTestingModule({
-    controllers: [PositionController],
+    controllers: [WatchlistController],
     providers: [
-      { provide: OpenPositionUseCase, useValue: mockUseCase },
-      { provide: PositionApiMapper, useValue: mockMapper },
+      { provide: CreateWatchlistUseCase, useValue: mockUseCase },
+      { provide: WatchlistApiMapper, useValue: mockMapper },
     ],
   }).compile();
 
-  controller = module.get<PositionController>(PositionController);
+  controller = module.get<WatchlistController>(WatchlistController);
 });
 ```
 
@@ -132,18 +135,12 @@ beforeEach(async () => {
 ```typescript
 it('should parse raw body and call use case with value objects', async () => {
   const req = { user: { userId: UserId.of('user-123') } } as AuthenticatedRequest;
-  const body = { instrument: 'AAPL', quantity: 100, price: 150.5, stop: 140.0, timestamp: '2024-01-15T10:30:00.000Z' };
+  const body = { name: 'Growth' };
 
-  await controller.openPosition(body, req);
+  await controller.createWatchlist(body, req);
 
   expect(mockUseCase.execute).toHaveBeenCalledWith(
-    {
-      instrument: Ticker.of('AAPL'),
-      quantity: Quantity.of(100),
-      price: Price.of(150.5),
-      stop: StopPrice.of(140.0),
-      timestamp: IsoTimestamp.of('2024-01-15T10:30:00.000Z'),
-    },
+    { name: WatchlistName.of('Growth') },
     { userId: UserId.of('user-123') },
   );
 });
