@@ -35,15 +35,15 @@ COPY apps/backend/package*.json ./apps/backend/
 # Install production dependencies only
 RUN npm ci --workspace=backend --omit=dev
 
-COPY apps/backend/python-constraints.txt ./apps/backend/
+COPY apps/backend/python/requirements.txt ./apps/backend/python/
 
 # Install additional Python dependencies for screener
 COPY apps/screener/requirements.txt ./apps/screener/
-RUN pip3 install --no-cache-dir --break-system-packages -c apps/backend/python-constraints.txt "$(grep '^yfinance' apps/screener/requirements.txt)"
+RUN pip3 install --no-cache-dir --break-system-packages -c apps/backend/python/requirements.txt "$(grep '^yfinance' apps/screener/requirements.txt)"
 
 # Install additional Python dependencies for theme_extractor
 COPY apps/theme_extractor/requirements.txt ./apps/theme_extractor/
-RUN pip3 install --no-cache-dir --break-system-packages -c apps/backend/python-constraints.txt -r apps/theme_extractor/requirements.txt
+RUN pip3 install --no-cache-dir --break-system-packages -c apps/backend/python/requirements.txt -r apps/theme_extractor/requirements.txt
 
 # Copy built application
 COPY --from=builder /app/apps/backend/dist ./apps/backend/dist
