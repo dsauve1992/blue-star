@@ -1,0 +1,1 @@
+ALTER TABLE potent_clusters ADD COLUMN version INT NOT NULL DEFAULT 0;

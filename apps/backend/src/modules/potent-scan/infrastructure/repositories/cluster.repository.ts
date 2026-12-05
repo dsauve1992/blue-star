@@ -9,6 +9,7 @@ import {
   ClusterStatus,
 } from '../../domain/entities/cluster';
 import { ClusterId } from '../../domain/value-objects/cluster-id';
+import { StateError } from '../../domain/domain-errors';
 import { SessionDate } from '../../domain/value-objects/session-date';
 
 interface ClusterRow {
@@ -22,6 +23,7 @@ interface ClusterRow {
   status: ClusterStatus;
   created_at: Date;
   closed_at: Date | null;
+  version: number;
 }
 
 interface MemberRow {
@@ -36,13 +38,13 @@ interface MemberRow {
 }
 
 const CLUSTER_COLUMNS = `id, name, description, shared_catalyst, sources, origin_proposal_id,
-  source_scan_date::text AS source_scan_date, status, created_at, closed_at`;
+  source_scan_date::text AS source_scan_date, status, created_at, closed_at, version`;
 
 export async function writeCluster(
   client: PoolClient,
   cluster: Cluster,
 ): Promise<void> {
-  await client.query(
+  const result = await client.query(
     `INSERT INTO potent_clusters
        (id, name, description, shared_catalyst, sources, origin_proposal_id,
         source_scan_date, status, created_at, closed_at)
@@ -51,7 +53,9 @@ export async function writeCluster(
          name = EXCLUDED.name,
          description = EXCLUDED.description,
          status = EXCLUDED.status,
-         closed_at = EXCLUDED.closed_at`,
+         closed_at = EXCLUDED.closed_at,
+         version = potent_clusters.version + 1
+       WHERE potent_clusters.version = $11`,
     [
       cluster.id.value,
       cluster.name,
@@ -63,8 +67,14 @@ export async function writeCluster(
       cluster.status,
       cluster.createdAt,
       cluster.closedAt,
+      cluster.version,
     ],
   );
+  if (result.rowCount !== 1) {
+    throw new StateError(
+      `Cluster ${cluster.name} was changed by another request; reload it and try again`,
+    );
+  }
 
   for (const member of cluster.members) {
     await client.query(
@@ -139,6 +149,7 @@ export class ClusterRepositoryImpl implements ClusterRepository {
         createdAt: row.created_at,
         status: row.status,
         closedAt: row.closed_at,
+        version: row.version,
         members: members.rows
           .filter((member) => member.cluster_id === row.id)
           .map((member) => this.toMember(member)),
