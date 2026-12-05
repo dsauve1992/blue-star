@@ -108,7 +108,7 @@ describe('ThemeRepository Integration', () => {
       new Date('2025-01-01'),
     );
 
-    expect(deleted).toBe(1);
+    expect(deleted).toEqual(['Retired']);
     expect(await repository.findThemeByName('Retired')).toBeNull();
     expect(await repository.findTickersByThemeId(staleId)).toEqual([]);
     expect(await repository.findTickersByThemeId(themeId)).toHaveLength(1);
