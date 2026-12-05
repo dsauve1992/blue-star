@@ -386,35 +386,43 @@ export class SecEdgarFundamentalService implements FundamentalService {
   private correctStaleFiscalYears(
     values: Map<string, PeriodValue>,
   ): Map<string, PeriodValue> {
-    const earliestEnds = new Map<string, string>();
-    for (const { label, end } of values.values()) {
-      if (!label) continue;
-      const group = `${label.fiscalYear}|${label.fiscalPeriod}`;
-      const earliest = earliestEnds.get(group);
-      if (earliest === undefined || end < earliest) {
-        earliestEnds.set(group, end);
-      }
+    const chains = new Map<string, [string, PeriodValue][]>();
+    for (const [key, value] of values) {
+      if (!value.label) continue;
+      const chain = `${value.label.fiscalPeriod}|${this.durationClass(value)}`;
+      chains.set(chain, [...(chains.get(chain) ?? []), [key, value]]);
     }
 
-    const corrected = new Map<string, PeriodValue>();
-    for (const [key, value] of values) {
-      const { label } = value;
-      if (!label) {
-        corrected.set(key, value);
-        continue;
-      }
-      const earliestEnd = earliestEnds.get(
-        `${label.fiscalYear}|${label.fiscalPeriod}`,
-      )!;
-      const yearsLate = Math.round(
-        this.daysBetween(earliestEnd, value.end) / 365.25,
+    const corrected = new Map(values);
+    for (const chain of chains.values()) {
+      chain.sort(([, a], [, b]) => a.end.localeCompare(b.end));
+      const takenYears = new Set(
+        chain.map(([, value]) => value.label!.fiscalYear),
       );
-      corrected.set(key, {
-        ...value,
-        label: { ...label, fiscalYear: label.fiscalYear + yearsLate },
-      });
+      const earliestEndByYear = new Map<number, string>();
+      for (const [key, value] of chain) {
+        const label = value.label!;
+        const earliestEnd = earliestEndByYear.get(label.fiscalYear);
+        if (earliestEnd === undefined) {
+          earliestEndByYear.set(label.fiscalYear, value.end);
+          continue;
+        }
+        const fiscalYear =
+          label.fiscalYear +
+          Math.round(this.daysBetween(earliestEnd, value.end) / 365.25);
+        if (takenYears.has(fiscalYear)) continue;
+        takenYears.add(fiscalYear);
+        corrected.set(key, { ...value, label: { ...label, fiscalYear } });
+      }
     }
     return corrected;
+  }
+
+  private durationClass({ start, end }: PeriodValue): string {
+    const days = this.daysBetween(start, end);
+    if (days >= QUARTER_MIN_DAYS && days <= QUARTER_MAX_DAYS) return 'quarter';
+    if (days >= YEAR_MIN_DAYS && days <= YEAR_MAX_DAYS) return 'year';
+    return 'other';
   }
 
   private detectSplits(factsByConcept: SecFact[][]): StockSplit[] {
