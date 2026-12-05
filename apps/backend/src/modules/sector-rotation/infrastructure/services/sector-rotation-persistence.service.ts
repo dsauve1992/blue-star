@@ -16,7 +16,7 @@ import {
   SECTOR_ROTATION_DATA_WRITE_REPOSITORY,
 } from '../../constants/tokens';
 import { RRG_PARAMETERS } from '../../constants/rrg-parameters';
-import { WeekUtils } from '../utils/week-utils';
+import { lastClosedWeekEndDate } from '../../../../shared/utils/market-clock';
 
 @Injectable()
 export class SectorRotationPersistenceServiceImpl
@@ -32,7 +32,9 @@ export class SectorRotationPersistenceServiceImpl
   ) {}
 
   async initializeLast52Weeks(universe: RotationUniverse): Promise<string[]> {
-    const endDate = WeekUtils.getMostRecentFriday(new Date());
+    const endDate = new Date(
+      `${lastClosedWeekEndDate(new Date())}T00:00:00.000Z`,
+    );
     const startDate = new Date(endDate);
     startDate.setDate(startDate.getDate() - 52 * 7);
 
@@ -77,7 +79,9 @@ export class SectorRotationPersistenceServiceImpl
       return this.initializeLast52Weeks(universe);
     }
 
-    const lastFriday = WeekUtils.getMostRecentFriday(new Date());
+    const lastFriday = new Date(
+      `${lastClosedWeekEndDate(new Date())}T00:00:00.000Z`,
+    );
     const earliestBaseline = new Date(lastFriday);
     earliestBaseline.setDate(earliestBaseline.getDate() - 52 * 7);
     const baseline = new Date(
@@ -140,7 +144,9 @@ export class SectorRotationPersistenceServiceImpl
     dateRange: DateRange,
   ): Promise<SectorRotationResult> {
     const memberSymbols = universe.members.map((m) => m.symbol);
-    const lastFriday = WeekUtils.getMostRecentFriday(new Date());
+    const lastFriday = new Date(
+      `${lastClosedWeekEndDate(new Date())}T00:00:00.000Z`,
+    );
     const cappedEndDate =
       dateRange.endDate > lastFriday ? lastFriday : dateRange.endDate;
 

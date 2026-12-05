@@ -32,3 +32,13 @@ export function lastClosedSessionDate(instant: Date): string {
   }
   return closed.toFormat('yyyy-LL-dd');
 }
+
+export function lastClosedWeekEndDate(instant: Date): string {
+  let closed = DateTime.fromISO(lastClosedSessionDate(instant), {
+    zone: MARKET_TIMEZONE,
+  });
+  while (closed.weekday !== 5) {
+    closed = closed.minus({ days: 1 });
+  }
+  return closed.toFormat('yyyy-LL-dd');
+}

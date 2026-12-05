@@ -2,6 +2,7 @@ import {
   getMarketDateKey,
   getMarketWeekStartKey,
   lastClosedSessionDate,
+  lastClosedWeekEndDate,
   minuteOfDay,
   REGULAR_SESSION_CLOSE,
   REGULAR_SESSION_OPEN,
@@ -72,4 +73,36 @@ describe('market-clock', () => {
   ])('should resolve the market week start on %s', (_, instant, expected) => {
     expect(getMarketWeekStartKey(new Date(instant))).toBe(expected);
   });
+
+  it.each([
+    ['Thursday 20:00 ET', '2026-12-03T20:00:00-05:00', '2026-11-27'],
+    ['Friday 11:00 ET', '2026-12-04T11:00:00-05:00', '2026-11-27'],
+    ['Friday 16:30 ET', '2026-12-04T16:30:00-05:00', '2026-12-04'],
+    ['Saturday noon', '2026-12-05T12:00:00-05:00', '2026-12-04'],
+    [
+      'an EST Friday 11:00 before the close',
+      '2026-01-09T11:00:00-05:00',
+      '2026-01-02',
+    ],
+    [
+      'an EST Friday 16:30 after the close',
+      '2026-01-09T16:30:00-05:00',
+      '2026-01-09',
+    ],
+    [
+      'an EDT Friday 11:00 before the close',
+      '2026-07-10T11:00:00-04:00',
+      '2026-07-03',
+    ],
+    [
+      'an EDT Friday 16:30 after the close',
+      '2026-07-10T16:30:00-04:00',
+      '2026-07-10',
+    ],
+  ])(
+    'should resolve the last closed week end on %s',
+    (_, instant, expected) => {
+      expect(lastClosedWeekEndDate(new Date(instant))).toBe(expected);
+    },
+  );
 });

@@ -11,7 +11,7 @@ import {
 import { SectorRotationDataReadRepository } from '../../domain/repositories/sector-rotation-data-read.repository.interface';
 import { SectorRotationDataWriteRepository } from '../../domain/repositories/sector-rotation-data-write.repository.interface';
 import { SectorRotationPersistenceServiceImpl } from './sector-rotation-persistence.service';
-import { WeekUtils } from '../utils/week-utils';
+import { lastClosedWeekEndDate } from '../../../../shared/utils/market-clock';
 import { RRG_PARAMETERS } from '../../constants/rrg-parameters';
 
 const UNIVERSE_ID = 'gics-sector';
@@ -82,9 +82,11 @@ describe('SectorRotationPersistenceServiceImpl', () => {
   describe('initializeLast52Weeks', () => {
     it('asks the calculation service for the most-recent 52 weeks and saves all returned data points under the universe id', async () => {
       jest.useFakeTimers();
-      jest.setSystemTime(new Date('2024-08-23T18:00:00.000Z')); // Friday
+      jest.setSystemTime(new Date('2024-08-23T21:00:00.000Z')); // Friday
       try {
-        const expectedEnd = WeekUtils.getMostRecentFriday(new Date());
+        const expectedEnd = new Date(
+          `${lastClosedWeekEndDate(new Date())}T00:00:00.000Z`,
+        );
         const expectedStart = new Date(expectedEnd);
         expectedStart.setDate(expectedStart.getDate() - 52 * 7);
 
@@ -177,7 +179,9 @@ describe('SectorRotationPersistenceServiceImpl', () => {
         );
 
         return {
-          lastFriday: WeekUtils.getMostRecentFriday(new Date()),
+          lastFriday: new Date(
+            `${lastClosedWeekEndDate(new Date())}T00:00:00.000Z`,
+          ),
           skipped,
         };
       } finally {
@@ -335,7 +339,7 @@ describe('SectorRotationPersistenceServiceImpl', () => {
   describe('getOrCompute', () => {
     it('queries findByDateRange scoped to the universe id', async () => {
       jest.useFakeTimers();
-      jest.setSystemTime(new Date('2024-08-23T18:00:00.000Z'));
+      jest.setSystemTime(new Date('2024-08-23T21:00:00.000Z'));
       try {
         const dr = DateRange.of(
           new Date('2024-08-12T00:00:00.000Z'),
@@ -362,7 +366,7 @@ describe('SectorRotationPersistenceServiceImpl', () => {
 
     it('returns cached data without invoking calculation when all weeks are present', async () => {
       jest.useFakeTimers();
-      jest.setSystemTime(new Date('2024-08-23T18:00:00.000Z'));
+      jest.setSystemTime(new Date('2024-08-23T21:00:00.000Z'));
       try {
         const startDate = new Date('2024-08-12T00:00:00.000Z');
         const endDate = new Date('2024-08-19T00:00:00.000Z');
@@ -386,7 +390,7 @@ describe('SectorRotationPersistenceServiceImpl', () => {
 
     it('only returns data points whose sectorSymbol is in the requested universe', async () => {
       jest.useFakeTimers();
-      jest.setSystemTime(new Date('2024-08-23T18:00:00.000Z'));
+      jest.setSystemTime(new Date('2024-08-23T21:00:00.000Z'));
       try {
         const startDate = new Date('2024-08-12T00:00:00.000Z');
         const endDate = new Date('2024-08-19T00:00:00.000Z');
@@ -414,7 +418,7 @@ describe('SectorRotationPersistenceServiceImpl', () => {
 
     it('computes and saves missing weeks when cache is partial', async () => {
       jest.useFakeTimers();
-      jest.setSystemTime(new Date('2024-08-23T18:00:00.000Z'));
+      jest.setSystemTime(new Date('2024-08-23T21:00:00.000Z'));
       try {
         const startDate = new Date('2024-07-22T00:00:00.000Z');
         const endDate = new Date('2024-08-19T00:00:00.000Z');
@@ -452,9 +456,37 @@ describe('SectorRotationPersistenceServiceImpl', () => {
       }
     });
 
+    it('does not compute or save the current week before Friday close', async () => {
+      jest.useFakeTimers();
+      jest.setSystemTime(new Date('2024-08-23T11:00:00-04:00'));
+      try {
+        const dr = DateRange.of(
+          new Date('2024-08-12T00:00:00'),
+          new Date('2024-08-23T00:00:00'),
+        );
+        readRepo.findByDateRange.mockResolvedValue([
+          makePoint('2024-08-12T00:00:00.000Z', 'XLK'),
+        ]);
+        calculation.calculate.mockResolvedValue(
+          SectorRotationResult.of(
+            new Date('2024-06-01T00:00:00.000Z'),
+            new Date('2024-08-23T00:00:00.000Z'),
+            [makePoint('2024-08-19T00:00:00.000Z', 'XLK')],
+            ['XLK'],
+          ),
+        );
+
+        await service.getOrCompute(TECHNOLOGY_UNIVERSE, dr);
+
+        expect(writeRepo.saveMany).not.toHaveBeenCalled();
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
     it('caps endDate at the most recent Friday', async () => {
       jest.useFakeTimers();
-      jest.setSystemTime(new Date('2024-08-23T18:00:00.000Z'));
+      jest.setSystemTime(new Date('2024-08-23T21:00:00.000Z'));
       try {
         const startDate = new Date('2024-08-12T00:00:00.000Z');
         const futureEnd = new Date('2024-08-22T00:00:00.000Z');
@@ -473,7 +505,9 @@ describe('SectorRotationPersistenceServiceImpl', () => {
 
         const result = await service.getOrCompute(TECHNOLOGY_UNIVERSE, dr);
 
-        const mostRecentFriday = WeekUtils.getMostRecentFriday(new Date());
+        const mostRecentFriday = new Date(
+          `${lastClosedWeekEndDate(new Date())}T00:00:00.000Z`,
+        );
         expect(result.endDate.getTime()).toBeLessThanOrEqual(
           mostRecentFriday.getTime() > futureEnd.getTime()
             ? futureEnd.getTime()
