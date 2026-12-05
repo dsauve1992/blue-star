@@ -120,6 +120,7 @@ export function NewClusterProposalCard({
   hitSymbols,
 }: NewClusterProposalCardProps) {
   const [isEditing, setIsEditing] = useState(false);
+  const [isConfirmingReject, setIsConfirmingReject] = useState(false);
   const accept = useAcceptProposal(proposal.id);
   const reject = useRejectProposal(proposal.id);
   const isPending = proposal.status === "pending";
@@ -151,7 +152,35 @@ export function NewClusterProposalCard({
             </div>
             <CreatedClusterLinks clusters={createdClusters} />
           </div>
-          {isPending && !isEditing && (
+          {isPending && !isEditing && isConfirmingReject && (
+            <div
+              className="flex flex-wrap items-center gap-2 rounded-md border border-danger-200 bg-danger-50 px-3 py-2 dark:border-danger-800 dark:bg-danger-950"
+              onKeyDown={(event) => {
+                if (event.key === "Escape") setIsConfirmingReject(false);
+              }}
+            >
+              <span className="text-sm text-danger-800 dark:text-danger-200">
+                Reject this proposal?
+              </span>
+              <Button
+                autoFocus
+                size="sm"
+                variant="destructive"
+                disabled={isBusy}
+                onClick={() => reject.mutate()}
+              >
+                Confirm reject
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => setIsConfirmingReject(false)}
+              >
+                Keep
+              </Button>
+            </div>
+          )}
+          {isPending && !isEditing && !isConfirmingReject && (
             <div className="flex gap-2">
               <Button
                 size="sm"
@@ -172,7 +201,7 @@ export function NewClusterProposalCard({
                 size="sm"
                 variant="ghost"
                 disabled={isBusy}
-                onClick={() => reject.mutate()}
+                onClick={() => setIsConfirmingReject(true)}
               >
                 Reject
               </Button>

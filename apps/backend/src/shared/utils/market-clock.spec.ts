@@ -1,5 +1,6 @@
 import {
   getMarketDateKey,
+  getMarketWeekStartKey,
   lastClosedSessionDate,
   minuteOfDay,
   REGULAR_SESSION_CLOSE,
@@ -40,5 +41,35 @@ describe('market-clock', () => {
     ['a midnight-UTC Wednesday', '2025-01-15T00:00:00.000Z', '2025-01-14'],
   ])('should resolve the last closed session on %s', (_, instant, expected) => {
     expect(lastClosedSessionDate(new Date(instant))).toBe(expected);
+  });
+
+  it.each([
+    ['Monday morning', '2026-11-30T09:00:00-05:00', '2026-11-30'],
+    ['Thursday evening', '2026-12-03T21:00:00-05:00', '2026-11-30'],
+    [
+      'Friday evening already Saturday in UTC',
+      '2026-12-04T19:30:00-05:00',
+      '2026-11-30',
+    ],
+    ['Saturday noon', '2026-12-05T12:00:00-05:00', '2026-11-30'],
+    [
+      'Sunday evening already Monday in UTC',
+      '2026-12-06T20:00:00-05:00',
+      '2026-11-30',
+    ],
+    [
+      'Monday 00:30 after a Sunday-night UTC rollover',
+      '2026-12-07T00:30:00-05:00',
+      '2026-12-07',
+    ],
+    ['the fall-back Sunday', '2026-11-01T12:00:00-04:00', '2026-10-26'],
+    ['the Monday after fall-back', '2026-11-02T09:00:00-05:00', '2026-11-02'],
+    [
+      'the spring-forward Sunday evening',
+      '2026-03-08T21:00:00-04:00',
+      '2026-03-02',
+    ],
+  ])('should resolve the market week start on %s', (_, instant, expected) => {
+    expect(getMarketWeekStartKey(new Date(instant))).toBe(expected);
   });
 });

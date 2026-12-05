@@ -62,6 +62,7 @@ COPY apps/backend/migrations ./apps/backend/migrations
 WORKDIR /app/apps/backend
 
 USER node
+ENV NO_COLOR=1
 
 # Expose port
 EXPOSE 3000

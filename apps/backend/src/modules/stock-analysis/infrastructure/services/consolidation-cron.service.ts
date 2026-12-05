@@ -68,8 +68,7 @@ export class ConsolidationCronService {
     });
 
     try {
-      const today = new Date();
-      const analysisDate = AnalysisDate.forWeekly(today);
+      const analysisDate = AnalysisDate.forWeekly();
       await this.analysisService.runAnalysis('weekly', analysisDate);
       this.logger.log(
         `Weekly consolidation analysis completed for ${analysisDate.toISOString()}`,

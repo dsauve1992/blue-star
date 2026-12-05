@@ -380,7 +380,49 @@ export class SecEdgarFundamentalService implements FundamentalService {
         if (!merged.has(key)) merged.set(key, value);
       }
     }
-    return merged;
+    return this.correctStaleFiscalYears(merged);
+  }
+
+  private correctStaleFiscalYears(
+    values: Map<string, PeriodValue>,
+  ): Map<string, PeriodValue> {
+    const chains = new Map<string, [string, PeriodValue][]>();
+    for (const [key, value] of values) {
+      if (!value.label) continue;
+      const chain = `${value.label.fiscalPeriod}|${this.durationClass(value)}`;
+      chains.set(chain, [...(chains.get(chain) ?? []), [key, value]]);
+    }
+
+    const corrected = new Map(values);
+    for (const chain of chains.values()) {
+      chain.sort(([, a], [, b]) => a.end.localeCompare(b.end));
+      const takenYears = new Set(
+        chain.map(([, value]) => value.label!.fiscalYear),
+      );
+      const earliestEndByYear = new Map<number, string>();
+      for (const [key, value] of chain) {
+        const label = value.label!;
+        const earliestEnd = earliestEndByYear.get(label.fiscalYear);
+        if (earliestEnd === undefined) {
+          earliestEndByYear.set(label.fiscalYear, value.end);
+          continue;
+        }
+        const fiscalYear =
+          label.fiscalYear +
+          Math.round(this.daysBetween(earliestEnd, value.end) / 365.25);
+        if (takenYears.has(fiscalYear)) continue;
+        takenYears.add(fiscalYear);
+        corrected.set(key, { ...value, label: { ...label, fiscalYear } });
+      }
+    }
+    return corrected;
+  }
+
+  private durationClass({ start, end }: PeriodValue): string {
+    const days = this.daysBetween(start, end);
+    if (days >= QUARTER_MIN_DAYS && days <= QUARTER_MAX_DAYS) return 'quarter';
+    if (days >= YEAR_MIN_DAYS && days <= YEAR_MAX_DAYS) return 'year';
+    return 'other';
   }
 
   private detectSplits(factsByConcept: SecFact[][]): StockSplit[] {
@@ -527,7 +569,12 @@ export class SecEdgarFundamentalService implements FundamentalService {
     eps: Map<string, PeriodValue>,
   ): Quarter[] {
     const quarters = new Map<string, Quarter>();
-    const fiscalYears: { fiscalYear: number; key: string; end: string }[] = [];
+    const fiscalYears: {
+      fiscalYear: number;
+      key: string;
+      start: string;
+      end: string;
+    }[] = [];
 
     for (const [key, epsValue] of eps) {
       const revenueValue = revenue.get(key);
@@ -557,17 +604,23 @@ export class SecEdgarFundamentalService implements FundamentalService {
         fiscalYears.push({
           fiscalYear: label.fiscalYear,
           key,
+          start: epsValue.start,
           end: epsValue.end,
         });
       }
     }
 
-    for (const { fiscalYear, key, end } of fiscalYears) {
+    for (const { fiscalYear, key, start, end } of fiscalYears) {
       if (quarters.has(`${fiscalYear}-Q4`)) continue;
       const firstThree = [1, 2, 3].map((quarter) =>
         quarters.get(`${fiscalYear}-Q${quarter}`),
       );
-      if (firstThree.some((quarter) => !quarter)) continue;
+      if (
+        firstThree.some(
+          (quarter) => !quarter || quarter.end <= start || quarter.end >= end,
+        )
+      )
+        continue;
 
       const quarterRevenues = firstThree
         .map((quarter) => quarter!.revenue)
