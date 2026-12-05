@@ -143,7 +143,6 @@ describe('SectorRotationPersistenceServiceImpl', () => {
     async function runOnSaturday(
       latestBySymbol: Record<string, string | null>,
       points: Array<[string, string]>,
-      universe = TECH_AND_FIN_UNIVERSE,
     ) {
       jest.useFakeTimers();
       jest.setSystemTime(new Date('2024-08-24T18:00:00.000Z'));
@@ -164,7 +163,7 @@ describe('SectorRotationPersistenceServiceImpl', () => {
           ),
         );
 
-        await service.computeAndSaveIncremental(universe);
+        await service.computeAndSaveIncremental(TECH_AND_FIN_UNIVERSE);
 
         return WeekUtils.getMostRecentFriday(new Date());
       } finally {
