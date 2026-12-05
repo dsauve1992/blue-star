@@ -15,6 +15,12 @@ export function getMarketDateKey(now: Date = new Date()): string {
   );
 }
 
+export function getMarketWeekStartKey(now: Date = new Date()): string {
+  return DateTime.fromJSDate(now, { zone: MARKET_TIMEZONE })
+    .startOf('week')
+    .toFormat('yyyy-LL-dd');
+}
+
 export function lastClosedSessionDate(instant: Date): string {
   const marketTime = DateTime.fromJSDate(instant, { zone: MARKET_TIMEZONE });
   let closed =
