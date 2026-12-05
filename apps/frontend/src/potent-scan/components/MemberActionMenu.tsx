@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { MoreVertical } from "lucide-react";
+import { Button, cn } from "src/global/design-system";
 
 interface MemberActionMenuProps {
   ticker: string;
@@ -13,7 +14,12 @@ export function MemberActionMenu({
   onRemove,
 }: MemberActionMenuProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!isOpen) setConfirming(false);
+  }, [isOpen]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -47,20 +53,49 @@ export function MemberActionMenu({
       {isOpen && (
         <div
           role="menu"
-          className="absolute right-0 top-full z-50 mt-1 w-44 overflow-hidden rounded-md border border-slate-200 bg-white shadow-lg dark:border-slate-600/50 dark:bg-slate-900"
+          className={cn(
+            "absolute right-0 top-full z-50 mt-1 overflow-hidden rounded-md border border-slate-200 bg-white shadow-lg dark:border-slate-600/50 dark:bg-slate-900",
+            confirming ? "w-64" : "w-44",
+          )}
         >
-          <button
-            type="button"
-            role="menuitem"
-            disabled={disabled}
-            onClick={() => {
-              onRemove();
-              setIsOpen(false);
-            }}
-            className="w-full px-3 py-2 text-left text-sm text-danger-700 transition-colors hover:bg-danger-50 disabled:opacity-50 dark:text-danger-400 dark:hover:bg-danger-950"
-          >
-            Remove from cluster
-          </button>
+          {confirming ? (
+            <div className="flex flex-col gap-2 p-3">
+              <span className="text-sm text-danger-800 dark:text-danger-200">
+                Remove {ticker}? Re-adding starts a new membership from today.
+              </span>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  autoFocus
+                  disabled={disabled}
+                  onClick={() => {
+                    onRemove();
+                    setIsOpen(false);
+                  }}
+                >
+                  Confirm remove
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setConfirming(false)}
+                >
+                  Keep
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <button
+              type="button"
+              role="menuitem"
+              disabled={disabled}
+              onClick={() => setConfirming(true)}
+              className="w-full px-3 py-2 text-left text-sm text-danger-700 transition-colors hover:bg-danger-50 disabled:opacity-50 dark:text-danger-400 dark:hover:bg-danger-950"
+            >
+              Remove from cluster
+            </button>
+          )}
         </div>
       )}
     </div>
