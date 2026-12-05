@@ -150,6 +150,7 @@ describe('SectorRotationPersistenceServiceImpl', () => {
     async function runOnSaturday(
       latestBySymbol: Record<string, string | null>,
       points: Array<[string, string]>,
+      skippedMembers: string[] = ['XLU'],
     ) {
       jest.useFakeTimers();
       jest.setSystemTime(new Date('2024-08-24T18:00:00.000Z'));
@@ -167,7 +168,7 @@ describe('SectorRotationPersistenceServiceImpl', () => {
               makePoint(`${date}T00:00:00.000Z`, symbol),
             ),
             ['XLK', 'XLF'],
-            ['XLU'],
+            skippedMembers,
           ),
         );
 
@@ -190,6 +191,7 @@ describe('SectorRotationPersistenceServiceImpl', () => {
       points: Array<[string, string]>;
       expectedSaved: string[];
       calculates?: boolean;
+      skippedMembers?: string[];
       expectedStart?: (lastFriday: Date) => Date;
     }>([
       {
@@ -232,7 +234,7 @@ describe('SectorRotationPersistenceServiceImpl', () => {
         expectedStart: (lastFriday) => daysBefore(lastFriday, 52 * 7),
       },
       {
-        name: 'leaves a null member out of the baseline and saves its points',
+        name: 'counts a null member as lagging and saves its points',
         latestBySymbol: { XLK: '2024-08-12', XLF: null },
         points: [
           ['2024-08-12', 'XLK'],
@@ -241,7 +243,24 @@ describe('SectorRotationPersistenceServiceImpl', () => {
           ['2024-08-19', 'XLF'],
         ],
         expectedSaved: ['XLF@2024-08-12', 'XLK@2024-08-19', 'XLF@2024-08-19'],
-        expectedStart: () => lookbackStart('2024-08-12'),
+        expectedStart: (lastFriday) =>
+          daysBefore(lastFriday, (52 + LOOKBACK_WEEKS) * 7),
+      },
+      {
+        name: 'calculates for a null member when every other member is current',
+        latestBySymbol: { XLK: '2024-08-19', XLF: null },
+        points: [
+          ['2024-08-19', 'XLK'],
+          ['2024-08-19', 'XLF'],
+        ],
+        expectedSaved: ['XLF@2024-08-19'],
+      },
+      {
+        name: 'reports a null member that stays without data after the calculation',
+        latestBySymbol: { XLK: '2024-08-19', XLF: null },
+        points: [['2024-08-19', 'XLK']],
+        expectedSaved: [],
+        skippedMembers: ['XLF'],
       },
       {
         name: 'clamps the baseline to 52 weeks for a stuck member',
@@ -283,11 +302,13 @@ describe('SectorRotationPersistenceServiceImpl', () => {
         points,
         expectedSaved,
         calculates = true,
+        skippedMembers = ['XLU'],
         expectedStart,
       }) => {
         const { lastFriday, skipped } = await runOnSaturday(
           latestBySymbol,
           points,
+          skippedMembers,
         );
 
         expect(readRepo.findLatestDateBySector).toHaveBeenCalledWith(
@@ -300,7 +321,7 @@ describe('SectorRotationPersistenceServiceImpl', () => {
         );
         expect(savedKeys().sort()).toEqual([...expectedSaved].sort());
         expect(calculation.calculate).toHaveBeenCalledTimes(calculates ? 1 : 0);
-        expect(skipped).toEqual(calculates ? ['XLU'] : []);
+        expect(skipped).toEqual(calculates ? skippedMembers : []);
         if (expectedStart) {
           const [, dateRange] = calculation.calculate.mock.calls[0];
           expect(dateRange.startDate.getTime()).toBe(

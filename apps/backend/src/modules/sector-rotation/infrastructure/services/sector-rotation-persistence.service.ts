@@ -82,7 +82,11 @@ export class SectorRotationPersistenceServiceImpl
     earliestBaseline.setDate(earliestBaseline.getDate() - 52 * 7);
     const baseline = new Date(
       Math.max(
-        Math.min(...memberLatestDates.map((date) => date.getTime())),
+        Math.min(
+          ...[...latestBySymbol.values()].map((date) =>
+            (date ?? earliestBaseline).getTime(),
+          ),
+        ),
         earliestBaseline.getTime(),
       ),
     );
