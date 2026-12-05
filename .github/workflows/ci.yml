@@ -149,6 +149,12 @@ jobs:
           curl -sfD - -o /dev/null http://127.0.0.1:8080/positions/some-id | grep -i '^cache-control: no-cache'
           asset=$(docker exec frontend sh -c 'ls /usr/share/nginx/html/assets/*.js | head -1 | xargs basename')
           curl -sfD - -o /dev/null "http://127.0.0.1:8080/assets/$asset" | grep -i 'immutable'
+          vendor=$(docker exec frontend sh -c 'ls /usr/share/nginx/html/assets/vendor-*.js | head -1 | xargs basename')
+          docker exec frontend test -f "/usr/share/nginx/html/assets/$vendor.gz"
+          gz_size=$(docker exec frontend stat -c %s "/usr/share/nginx/html/assets/$vendor.gz")
+          headers=$(curl -sfD - -o /dev/null -H 'Accept-Encoding: gzip' "http://127.0.0.1:8080/assets/$vendor" | tr -d '\r')
+          echo "$headers" | grep -i '^content-encoding: gzip'
+          echo "$headers" | grep -i "^content-length: $gz_size\$"
 
   backend-image-smoke:
     name: Backend Image Smoke
