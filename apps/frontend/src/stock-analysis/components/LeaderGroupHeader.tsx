@@ -22,14 +22,6 @@ export function LeaderGroupHeader({
       >
         {group.label}
       </span>
-      {group.industryGroupRsRating !== null && (
-        <span
-          className="shrink-0 font-mono text-emerald-400"
-          title="Industry group RS rating"
-        >
-          IG {group.industryGroupRsRating}
-        </span>
-      )}
       {group.quadrant && (
         <span
           className={`shrink-0 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium border ${getQuadrantColor(group.quadrant)}`}
