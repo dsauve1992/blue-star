@@ -2,7 +2,6 @@ import { useState, useEffect } from "react";
 import { TrendingUp } from "lucide-react";
 import { Badge } from "src/global/design-system";
 import type { MomentumLeader } from "../api/momentum-leaders.client";
-import type { Watchlist } from "src/watchlist/api/watchlist.client";
 import { AddToWatchlistButton } from "src/watchlist/components/AddToWatchlistButton";
 
 function extractSymbol(ticker: string): string {
@@ -17,26 +16,11 @@ function getTickerLogoUrl(symbol: string): string {
 interface MomentumLeadersChartHeaderProps {
   selectedTicker: string | null;
   selectedLeader: MomentumLeader | undefined;
-  watchlists: Watchlist[];
-  onToggleWatchlist: (
-    watchlistId: string,
-    isInWatchlist: boolean,
-  ) => Promise<void>;
-  onCreateWatchlist: (name: string) => Promise<void>;
-  isAddingToWatchlist: boolean;
-  isRemovingFromWatchlist: boolean;
-  isCreatingWatchlist: boolean;
 }
 
 export function MomentumLeadersChartHeader({
   selectedTicker,
   selectedLeader,
-  watchlists,
-  onToggleWatchlist,
-  onCreateWatchlist,
-  isAddingToWatchlist,
-  isRemovingFromWatchlist,
-  isCreatingWatchlist,
 }: MomentumLeadersChartHeaderProps) {
   const [logoFailed, setLogoFailed] = useState(false);
 
@@ -121,17 +105,7 @@ export function MomentumLeadersChartHeader({
       </div>
 
       <div className="flex shrink-0 items-center gap-2">
-        {selectedTicker && (
-          <AddToWatchlistButton
-            ticker={selectedTicker}
-            watchlists={watchlists}
-            onToggleWatchlist={onToggleWatchlist}
-            onCreateWatchlist={onCreateWatchlist}
-            isAddingToWatchlist={isAddingToWatchlist}
-            isRemovingFromWatchlist={isRemovingFromWatchlist}
-            isCreatingWatchlist={isCreatingWatchlist}
-          />
-        )}
+        {selectedTicker && <AddToWatchlistButton ticker={selectedTicker} />}
       </div>
     </header>
   );
