@@ -61,7 +61,7 @@ export class StockAnalysisController {
   @Post('consolidations/run')
   @ManualTrigger()
   async runConsolidationAnalysis(
-    @Body() body: RunConsolidationAnalysisRequestDto,
+    @Body() body: Partial<RunConsolidationAnalysisRequestDto> = {},
   ): Promise<{ message: string }> {
     if (!body.type || (body.type !== 'daily' && body.type !== 'weekly')) {
       throw new BadRequestException(
@@ -69,7 +69,7 @@ export class StockAnalysisController {
       );
     }
 
-    await this.runConsolidationAnalysisUseCase.execute(body);
+    await this.runConsolidationAnalysisUseCase.execute({ type: body.type });
     return { message: 'Analysis started successfully' };
   }
 
