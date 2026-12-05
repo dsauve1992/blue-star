@@ -25,10 +25,10 @@ const CLUSTER_OPTIONS: { value: ClusterFilter; label: string }[] = [
 ];
 
 const SELECT_CLASS =
-  "h-9 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-sm text-slate-900 dark:text-slate-50 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary-500";
+  "h-9 min-w-0 flex-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-sm text-slate-900 dark:text-slate-50 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary-500 sm:flex-none";
 
 const LABEL_CLASS =
-  "flex items-center gap-1.5 text-sm text-slate-600 dark:text-slate-400";
+  "flex w-full items-center gap-1.5 text-sm text-slate-600 dark:text-slate-400 sm:w-auto";
 
 interface ScanHitsFiltersProps {
   values: ScanHitsFilterValues;
@@ -42,7 +42,7 @@ export function ScanHitsFilters({
   onChange,
 }: ScanHitsFiltersProps) {
   return (
-    <div className="flex flex-wrap items-center gap-3">
+    <div className="flex w-full min-w-0 flex-wrap items-center gap-3 sm:w-auto">
       <label className={LABEL_CLASS}>
         Tier
         <select

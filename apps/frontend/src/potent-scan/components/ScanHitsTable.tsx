@@ -28,7 +28,7 @@ const formatMarketCap = (value: number | null) =>
       }).format(value);
 
 const HEADER_CLASS =
-  "px-3 py-2 text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400";
+  "px-2 py-2 sm:px-3 text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400";
 
 export function ScanHitsTable({
   hits,
@@ -45,7 +45,7 @@ export function ScanHitsTable({
       <table className="w-full text-sm text-slate-900 dark:text-slate-100">
         <thead className="bg-slate-50 dark:bg-slate-900/40">
           <tr>
-            <th className="w-8 py-2 pl-4 pr-1">
+            <th className="w-8 py-2 pl-2 pr-1 sm:pl-4">
               <input
                 type="checkbox"
                 aria-label="Select all hits"
@@ -71,7 +71,7 @@ export function ScanHitsTable({
                 key={hit.symbol}
                 className="border-t border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700/40"
               >
-                <td className="py-2 pl-4 pr-1">
+                <td className="py-2 pl-2 pr-1 sm:pl-4">
                   <input
                     type="checkbox"
                     aria-label={`Select ${hit.symbol}`}
@@ -79,7 +79,7 @@ export function ScanHitsTable({
                     onChange={() => onToggle(hit.symbol)}
                   />
                 </td>
-                <td className="px-3 py-2 font-mono font-semibold">
+                <td className="px-2 py-2 sm:px-3 font-mono font-semibold">
                   <span className="inline-flex items-center gap-1.5">
                     {hit.symbol}
                     {hit.isMomentumLeader && (
@@ -89,25 +89,25 @@ export function ScanHitsTable({
                     )}
                   </span>
                 </td>
-                <td className="px-3 py-2 text-right font-mono tabular-nums text-success-700 dark:text-success-400">
+                <td className="px-2 py-2 sm:px-3 text-right font-mono tabular-nums text-success-700 dark:text-success-400">
                   +{hit.changePct.toFixed(1)}%
                 </td>
-                <td className="px-3 py-2">
+                <td className="px-2 py-2 sm:px-3">
                   <TierBadge tier={hit.tier} />
                 </td>
-                <td className="px-3 py-2 text-right font-mono tabular-nums">
+                <td className="px-2 py-2 sm:px-3 text-right font-mono tabular-nums">
                   {formatPercent(hit.adrPct)}
                 </td>
-                <td className="px-3 py-2 text-right font-mono tabular-nums">
+                <td className="px-2 py-2 sm:px-3 text-right font-mono tabular-nums">
                   {formatMarketCap(hit.marketCap)}
                 </td>
-                <td className="px-3 py-2 text-right font-mono tabular-nums">
+                <td className="px-2 py-2 sm:px-3 text-right font-mono tabular-nums">
                   {formatRelativeVolume(hit.relativeVolume)}
                 </td>
-                <td className="px-3 py-2 text-slate-700 dark:text-slate-300">
+                <td className="px-2 py-2 sm:px-3 text-slate-700 dark:text-slate-300">
                   {hit.industry}
                 </td>
-                <td className="px-3 py-2">
+                <td className="px-2 py-2 sm:px-3">
                   <span className="flex flex-wrap gap-1">
                     {clusters.map((cluster) => (
                       <Link
