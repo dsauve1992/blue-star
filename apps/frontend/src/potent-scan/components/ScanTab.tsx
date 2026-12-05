@@ -87,6 +87,9 @@ export function ScanTab() {
   const selectedTickers = visibleHits
     .map((hit) => hit.symbol)
     .filter((symbol) => selected.has(symbol));
+  if (isCreating && selectedTickers.length === 0) {
+    setIsCreating(false);
+  }
 
   const resetSelection = () => {
     setSelected(new Set());
@@ -164,7 +167,7 @@ export function ScanTab() {
         />
       )}
 
-      <Card className="overflow-hidden">
+      <Card className="overflow-clip">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 p-4 dark:border-slate-700">
           <ScanHitsFilters
             values={filters}
@@ -226,6 +229,23 @@ export function ScanTab() {
             onToggle={toggle}
             onToggleAll={toggleAll}
           />
+        )}
+
+        {selectedTickers.length > 0 && (
+          <div className="sticky bottom-0 z-10 flex items-center justify-between gap-3 border-t border-slate-200 bg-white px-4 py-3 text-sm dark:border-slate-700 dark:bg-slate-800">
+            <span className="text-slate-700 dark:text-slate-300">
+              {selectedTickers.length} selected
+            </span>
+            <Button
+              size="sm"
+              onClick={() => {
+                setIsCreating(true);
+                document.getElementById("cluster-name")?.focus();
+              }}
+            >
+              Create cluster
+            </Button>
+          </div>
         )}
       </Card>
     </div>
