@@ -1,6 +1,5 @@
 import type { Time } from "lightweight-charts";
-
-const MARKET_TIME_ZONE = "America/New_York";
+import { MARKET_TIME_ZONE } from "src/global/utils/market-clock";
 
 const clockFormat = new Intl.DateTimeFormat("en-GB", {
   timeZone: MARKET_TIME_ZONE,

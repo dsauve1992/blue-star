@@ -5,7 +5,7 @@ This file provides frontend-specific guidance. See the root CLAUDE.md for archit
 ## Module Organization
 
 ### Directory Hierarchy
-- `src/global/` - Shared across app: auth, api, components, design-system, hooks, routing, pages
+- `src/global/` - Shared across app: auth, api, components, design-system, hooks, routing, pages, utils
 - `src/<domain>/` - Domain modules: fundamental, market-breadth, market-data, market-health, potent-scan, rs-rating, sector-rotation, stock-analysis, stock-classification, watchlist, watchlist-monitoring
 
 ### Module Structure
@@ -21,7 +21,7 @@ domain-module/
 ```
 
 ### Dependency Rules
-- `global/routing/` and `global/pages/` may import domain pages and components, only to compose them. The rest of `global/` (`design-system`, `api`, `auth`, `components`, `hooks`) must not import domain modules
+- `global/routing/` and `global/pages/` may import domain pages and components, only to compose them. The rest of `global/` (`design-system`, `api`, `auth`, `components`, `hooks`, `utils`) must not import domain modules
 - Domain modules can depend on global modules
 - A domain module may import another domain module's hooks, components, types and utils, one way, from consumer to owner. The owner never imports its consumer, and there must be no cycle
 - If a consumer needs something the owner lacks, add it to the owner instead of copying it
