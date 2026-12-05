@@ -65,9 +65,9 @@ export class SectorRotationCalculationServiceImpl
       requiredLookbackWeeks,
     );
 
-    const { memberData: fetchedMemberData, skippedMembers } =
+    const { memberData: fetchedMemberData, skippedMembers: failedMembers } =
       await this.fetchMemberData(universe.members, extendedDateRange);
-    const memberData = this.filterMembersWithSufficientData(
+    const { memberData, sparseMembers } = this.filterMembersWithSufficientData(
       fetchedMemberData,
       requiredLookbackWeeks,
     );
@@ -116,7 +116,7 @@ export class SectorRotationCalculationServiceImpl
       dateRange.endDate,
       outputDataPoints,
       memberData.map((md) => md.member.symbol),
-      skippedMembers,
+      [...failedMembers, ...sparseMembers],
     );
   }
 
@@ -146,18 +146,20 @@ export class SectorRotationCalculationServiceImpl
   private filterMembersWithSufficientData(
     memberData: MemberWeeklyData[],
     requiredLookbackWeeks: number,
-  ): MemberWeeklyData[] {
+  ): { memberData: MemberWeeklyData[]; sparseMembers: string[] } {
     if (memberData.length === 0) {
       throw new Error('No sector data available after fetching');
     }
 
     const minRequiredPoints = requiredLookbackWeeks + MIN_DATA_POINTS_REQUIRED;
     const usable: MemberWeeklyData[] = [];
+    const sparseMembers: string[] = [];
     for (const md of memberData) {
       if (md.prices.length < minRequiredPoints) {
         this.logger.warn(
           `Skipping ${md.member.symbol} (${md.member.name}): only ${md.prices.length} weekly bars, need ${minRequiredPoints}`,
         );
+        sparseMembers.push(md.member.symbol);
         continue;
       }
       usable.push(md);
@@ -169,7 +171,7 @@ export class SectorRotationCalculationServiceImpl
       );
     }
 
-    return usable;
+    return { memberData: usable, sparseMembers };
   }
 
   private validateBenchmark(benchmark: Map<number, number>): void {

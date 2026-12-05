@@ -14,6 +14,7 @@ import { RRG_PARAMETERS } from '../../constants/rrg-parameters';
 
 const TECHNOLOGY = RotationMember.of('Technology', 'XLK');
 const FINANCIAL = RotationMember.of('Financial', 'XLF');
+const ENERGY = RotationMember.of('Energy', 'XLE');
 
 function makeUniverse(members: RotationMember[]): RotationUniverse {
   return RotationUniverse.of({
@@ -468,9 +469,41 @@ describe('SectorRotationCalculationServiceImpl', () => {
       );
 
       expect(result.sectorSymbols).toEqual(['XLK']);
+      expect(result.skippedMembers).toEqual(['XLF']);
       expect(result.dataPoints.every((p) => p.sectorSymbol === 'XLK')).toBe(
         true,
       );
+    });
+
+    it('reports both a sparse member and a member that failed to fetch as skipped', async () => {
+      const { sectorPoints, spyPoints } = setupTrendingScenario();
+      const tinyPoints = buildWeeklyPoints(
+        START,
+        Array.from({ length: 3 }, (_, i) => 100 + i),
+      );
+
+      service = buildService({
+        XLK: sectorPoints,
+        XLF: tinyPoints,
+        SPY: spyPoints,
+      });
+
+      const dr = DateRange.of(
+        new Date('2024-06-01T00:00:00.000Z'),
+        new Date('2024-12-09T00:00:00.000Z'),
+      );
+
+      const result = await service.calculate(
+        makeUniverse([TECHNOLOGY, FINANCIAL, ENERGY]),
+        dr,
+        {
+          momentumWeeks: RRG_PARAMETERS.MOMENTUM_WEEKS,
+          normalizationWindowWeeks: RRG_PARAMETERS.NORMALIZATION_WINDOW_WEEKS,
+        },
+      );
+
+      expect(result.sectorSymbols).toEqual(['XLK']);
+      expect([...result.skippedMembers].sort()).toEqual(['XLE', 'XLF']);
     });
   });
 
