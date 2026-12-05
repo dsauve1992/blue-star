@@ -255,6 +255,10 @@ function TechnicalChartInner({
   // Stable refs for config props (avoids effect re-runs on object identity changes)
   const rsRef = useRef(rs);
   rsRef.current = rs;
+  const showRsDivergenceKey =
+    rs?.benchmarks
+      .filter((b) => b.candles.length > 0)
+      .some((b, i) => b.showDivergence ?? i === 0) ?? false;
   const volumeRef = useRef(volume);
   volumeRef.current = volume;
   const movingAveragesRef = useRef(movingAverages);
@@ -1179,6 +1183,7 @@ function TechnicalChartInner({
             clr={clr}
             colors={C}
             compact={compactLegend}
+            showRsDivergenceKey={showRsDivergenceKey}
           />
         )}
         {showTooltip && tooltip && (
@@ -1260,11 +1265,13 @@ function ChartLegend({
   clr,
   colors: C,
   compact,
+  showRsDivergenceKey,
 }: {
   legend: LegendData;
   clr: string;
   colors: ChartColorPalette;
   compact: boolean;
+  showRsDivergenceKey: boolean;
 }) {
   return (
     <div
@@ -1342,6 +1349,29 @@ function ChartLegend({
             )}
           </div>
         ) : null,
+      )}
+      {!compact && legend.rsLines.some((r) => r.rs != null) && (
+        <div
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            gap: "8px",
+            color: C.textMuted,
+          }}
+        >
+          <span>
+            <span style={{ color: C.rsNewHigh }}>●</span> RS new high
+          </span>
+          <span>
+            <span style={{ color: C.rsNewLow }}>●</span> RS new low
+          </span>
+          {showRsDivergenceKey && (
+            <span>
+              <span style={{ color: C.rsDivergence }}>●</span> RS new high,
+              price not
+            </span>
+          )}
+        </div>
       )}
     </div>
   );
