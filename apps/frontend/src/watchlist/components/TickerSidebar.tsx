@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 import { Bookmark, ChevronUp, ChevronDown } from "lucide-react";
 import { LoadingSpinner } from "src/global/design-system";
 import { Alert, AlertDescription } from "src/global/design-system";
@@ -95,6 +95,27 @@ export function TickerSidebar({
     },
     [onTickerSelect, tickerRefs, listContainerRef],
   );
+
+  const selectedSymbol = selectedTicker?.includes(":")
+    ? selectedTicker.split(":")[1]
+    : selectedTicker;
+  const selectedRowHasRsLine =
+    selectedSymbol != null &&
+    (rsRatingMap.has(selectedSymbol) ||
+      industryGroupRsMap.get(selectedSymbol)?.rsRating != null);
+
+  useEffect(() => {
+    const row = selectedTicker && tickerRefs.current.get(selectedTicker);
+    const list = listContainerRef.current;
+    if (!row || !list) return;
+    const rowRect = row.getBoundingClientRect();
+    const listRect = list.getBoundingClientRect();
+    const overflow =
+      rowRect.top < listRect.top
+        ? rowRect.top - listRect.top
+        : Math.max(rowRect.bottom - listRect.bottom, 0);
+    if (overflow !== 0) list.scrollBy({ top: overflow, behavior: "smooth" });
+  }, [selectedTicker, selectedRowHasRsLine, tickerRefs, listContainerRef]);
 
   const navigateTicker = (direction: "up" | "down") => {
     if (tickers.length === 0) return;
