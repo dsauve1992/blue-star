@@ -31,7 +31,7 @@ function MarketHealthBarPlaceholder() {
 }
 
 function AuthenticatedMarketHealthBar() {
-  const { data, isLoading, dataUpdatedAt } = useMarketHealth();
+  const { data, isLoading, dataUpdatedAt, errorUpdatedAt } = useMarketHealth();
 
   if (isLoading) {
     return <MarketHealthBarPlaceholder />;
@@ -46,7 +46,10 @@ function AuthenticatedMarketHealthBar() {
   }
 
   const computedAt = new Date(data.computedAt);
-  const stale = isMarketHealthStale(computedAt, new Date(dataUpdatedAt));
+  const stale = isMarketHealthStale(
+    computedAt,
+    new Date(Math.max(dataUpdatedAt, errorUpdatedAt)),
+  );
   const asOf = computedAt.toLocaleDateString('en-US', {
     month: 'short',
     day: 'numeric',
