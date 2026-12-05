@@ -80,12 +80,12 @@ export class ThemeRepositoryImpl implements ThemeRepository {
     });
   }
 
-  async deleteThemesNotUpdatedSince(cutoff: Date): Promise<number> {
-    const result = await this.databaseService.query(
-      `DELETE FROM themes WHERE updated_at < $1 RETURNING id`,
+  async deleteThemesNotUpdatedSince(cutoff: Date): Promise<string[]> {
+    const result = (await this.databaseService.query(
+      `DELETE FROM themes WHERE updated_at < $1 RETURNING name`,
       [cutoff],
-    );
-    return result.rows.length;
+    )) as { rows: { name: string }[] };
+    return result.rows.map((row) => row.name);
   }
 
   async findTickersByThemeId(themeId: string): Promise<ThemeTickerEntity[]> {

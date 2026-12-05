@@ -29,6 +29,7 @@ describe('ThemeCronService', () => {
     themeService.extractAndSaveThemes.mockResolvedValue({
       refreshed: 9,
       skipped: ['AI', 'Quantum'],
+      pruned: [],
     });
 
     await service.runWeeklyThemeExtraction();
@@ -41,10 +42,28 @@ describe('ThemeCronService', () => {
     expect(notifications.notifyJobError).not.toHaveBeenCalled();
   });
 
+  it('appends the pruned theme names when any were pruned', async () => {
+    themeService.extractAndSaveThemes.mockResolvedValue({
+      refreshed: 9,
+      skipped: ['AI', 'Quantum'],
+      pruned: ['Retired', 'SPACs'],
+    });
+
+    await service.runWeeklyThemeExtraction();
+
+    expect(notifications.notifyJobSuccess).toHaveBeenCalledWith(
+      expect.objectContaining({
+        additionalData:
+          '9 themes refreshed, 2 skipped: AI, Quantum, 2 pruned: Retired, SPACs',
+      }),
+    );
+  });
+
   it('omits the skipped list when nothing was skipped', async () => {
     themeService.extractAndSaveThemes.mockResolvedValue({
       refreshed: 3,
       skipped: [],
+      pruned: [],
     });
 
     await service.runWeeklyThemeExtraction();
