@@ -204,6 +204,13 @@ jobs:
           docker exec -w /app/apps/screener backend python3 -c "import main, classifier, rs_rating_service, momentum_leaders_service, potent_scan_service, potent_headlines_service"
           docker exec -w /app/apps/theme_extractor backend python3 -c "import main"
 
+      - name: Assert backend logs are plain
+        run: |
+          logs=$(docker logs backend 2>&1)
+          grep -q '\[Nest\]' <<<"$logs" || { echo "no Nest log lines"; exit 1; }
+          ! LC_ALL=C grep -q "$(printf '\033')" <<<"$logs" || { echo "ANSI codes in logs"; exit 1; }
+          ! grep -q 'venv not found' <<<"$logs" || { echo "venv warn present"; exit 1; }
+
       - name: Assert every migration ran
         run: |
           expected=$(ls apps/backend/migrations/*.js | wc -l)

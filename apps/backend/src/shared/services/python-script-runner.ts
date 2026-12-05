@@ -87,9 +87,6 @@ export class PythonScriptRunner {
       this.pythonExecutable = venvPythonWindows;
     } else {
       this.pythonExecutable = 'python3';
-      this.logger.warn(
-        `Python venv not found at ${venvPython}. Using system python3.`,
-      );
     }
   }
 
