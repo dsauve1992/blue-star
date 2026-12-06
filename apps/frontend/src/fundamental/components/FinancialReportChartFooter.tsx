@@ -92,6 +92,25 @@ function formatQuarterLabel(quarter: string, year: string): string {
   return `${quarter} '${shortYear}`;
 }
 
+function getZeroBaseStyle(
+  quarters: QuarterlyGrowthApiDto[],
+  quarter: QuarterlyGrowthApiDto,
+  metric: "eps" | "revenue",
+  growth: number | null,
+): Pick<GrowthCell, "growthClassName" | "growthLabel" | "growthTitle"> | null {
+  if (growth === null || growth === 0) return null;
+  const yearAgo = String(Number(quarter.year) - 1);
+  const base = quarters.find(
+    (q) => q.quarter === quarter.quarter && q.year === yearAgo,
+  );
+  if (!base || base[metric] !== 0) return null;
+  return {
+    growthClassName: "text-slate-400",
+    growthLabel: "n/m",
+    growthTitle: `No year-ago base: ${formatNumber(0)} in ${formatQuarterLabel(base.quarter, base.year)}`,
+  };
+}
+
 const SCROLL_FADE_WIDTH_PX = 32;
 
 function HorizontalScrollFade({ children }: { children: ReactNode }) {
@@ -224,6 +243,7 @@ function QuarterlyGrowthTable({
               q.epsGrowthPercent,
               getGrowthColor(q.epsGrowthPercent),
             ),
+            ...getZeroBaseStyle(quarters, q, "eps", q.epsGrowthPercent),
             value: formatEps(q.eps),
           })),
         },
@@ -232,6 +252,7 @@ function QuarterlyGrowthTable({
           cells: visible.map((q) => ({
             growth: q.revenueGrowthPercent,
             growthClassName: getGrowthColor(q.revenueGrowthPercent),
+            ...getZeroBaseStyle(quarters, q, "revenue", q.revenueGrowthPercent),
             value: formatNumber(q.revenue),
           })),
         },
@@ -304,6 +325,7 @@ interface GrowthCell {
   growth: number | null;
   growthClassName: string;
   growthTitle?: string;
+  growthLabel?: string;
   value?: string;
   valueClassName?: string;
   unsigned?: boolean;
@@ -364,9 +386,10 @@ function GrowthTable({
                     title={cell.growthTitle}
                     className={`font-semibold ${cell.growthClassName}`}
                   >
-                    {cell.unsigned
-                      ? formatRatio(cell.growth)
-                      : formatPercent(cell.growth)}
+                    {cell.growthLabel ??
+                      (cell.unsigned
+                        ? formatRatio(cell.growth)
+                        : formatPercent(cell.growth))}
                   </span>
                   {cell.value && (
                     <span
