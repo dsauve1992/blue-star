@@ -26,13 +26,12 @@ describe('MarketDataDailyBarProvider', () => {
     jest.useRealTimers();
   });
 
-  it('should key each bar by its market session date and keep the last bar of a duplicated session', async () => {
+  it('should key a cached midnight-UTC bar and a fresh intraday bar by their UTC date', async () => {
     getHistoricalData.execute.mockResolvedValue({
       historicalData: {
         pricePoints: [
-          bar('2026-11-24T14:30:00.000Z', 10),
-          bar('2026-11-25T14:30:00.000Z', 11),
-          bar('2026-11-26T01:00:00.000Z', 12),
+          bar('2026-12-03T14:30:00.000Z', 10),
+          bar('2026-12-04T00:00:00.000Z', 11),
         ],
       },
     });
@@ -51,8 +50,28 @@ describe('MarketDataDailyBarProvider', () => {
       interval: '1d',
     });
     expect(bars).toEqual([
-      { date: SessionDate.of('2026-11-24'), high: 11, low: 9, close: 10 },
-      { date: SessionDate.of('2026-11-25'), high: 13, low: 11, close: 12 },
+      { date: SessionDate.of('2026-12-03'), high: 11, low: 9, close: 10 },
+      { date: SessionDate.of('2026-12-04'), high: 12, low: 10, close: 11 },
+    ]);
+  });
+
+  it('should keep the last bar of a duplicated UTC date', async () => {
+    getHistoricalData.execute.mockResolvedValue({
+      historicalData: {
+        pricePoints: [
+          bar('2026-12-04T00:00:00.000Z', 10),
+          bar('2026-12-04T14:30:00.000Z', 11),
+        ],
+      },
+    });
+
+    const bars = await provider.dailyBarsSince(
+      Symbol.of('AAA'),
+      SessionDate.of('2025-10-21'),
+    );
+
+    expect(bars).toEqual([
+      { date: SessionDate.of('2026-12-04'), high: 12, low: 10, close: 11 },
     ]);
   });
 

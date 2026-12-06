@@ -48,6 +48,15 @@ describe('SpySessionCalendar', () => {
     });
   });
 
+  it('should date the session from a cached SPY bar stamped at midnight UTC', async () => {
+    jest.useFakeTimers({ now: new Date('2026-12-04T22:50:00.000Z') });
+    respondWith('2026-12-03T00:00:00.000Z', '2026-12-04T00:00:00.000Z');
+
+    const session = await calendar.lastCompletedSession();
+
+    expect(session).toEqual(SessionDate.of('2026-12-04'));
+  });
+
   it('should return the previous session on a market holiday', async () => {
     jest.useFakeTimers({ now: new Date('2026-11-26T22:50:00.000Z') });
     respondWith('2026-11-24T14:30:00.000Z', '2026-11-25T14:30:00.000Z');
