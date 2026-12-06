@@ -5,6 +5,7 @@ import {
   ClusterProposalInput,
   ClusterProposalResult,
   ClusterProposer,
+  SessionResearch,
 } from '../../domain/services/cluster-proposer.service';
 import {
   ALTERNATIVE_KINDS,
@@ -16,13 +17,14 @@ import { CLAUDE_SONNET_5_5, textOf, usageOf } from './anthropic-pricing';
 export const CLUSTERING_MODEL = CLAUDE_SONNET_5_5;
 const MAX_OUTPUT_TOKENS = 16000;
 
-const SYSTEM_PROMPT = `You group the biggest gainers of a US trading session into theme clusters, using research on why each stock moved.
+const SYSTEM_PROMPT = `You group the biggest gainers of the last few US trading sessions into theme clusters, using research on why each stock moved.
+Each hit lists the sessions it was among the gainers, with that session's catalyst. sessionDate is the current session; the others are the sessions just before it.
 A cluster needs a shared catalyst: one event or development that moved every member (a policy decision, a contract award, a read-through from a peer's earnings, a commodity move). A shared business or industry alone is not a cluster.
 Company-specific news that happens at the same time is not a shared catalyst: each member's own earnings, guidance, analyst action or deal is its own catalyst, even when they fall in the same reporting window. Group such moves only when the research names one common driver behind all of them (for example the same demand trend cited by every member), and give that driver as the shared catalyst.
-Propose a new cluster only when at least 3 tickers share its catalyst. A ticker may belong to two clusters when two catalysts both apply to it.
-A tracked cluster is a theme that outlives the catalyst that revealed it. Propose a hit as an addition to a tracked cluster, by the cluster's id, when its business belongs to that theme and it moved on positive news consistent with the theme, even when that news is its own (earnings, guidance) rather than the cluster's original catalyst. A single hit is enough for an addition. Prefer an addition over a new cluster when a hit fits a tracked theme.
+Propose a new cluster only when at least 3 tickers share its catalyst. A theme often takes a few sessions to show, so a new cluster may combine hits from different sessions, but it must include at least one hit of the current session. A ticker may belong to two clusters when two catalysts both apply to it.
+A tracked cluster is a theme that outlives the catalyst that revealed it. Propose a hit of the current session as an addition to a tracked cluster, by the cluster's id, when its business belongs to that theme and it moved on positive news consistent with the theme, even when that news is its own (earnings, guidance) rather than the cluster's original catalyst. A single hit is enough for an addition. Prefer an addition over a new cluster when a hit fits a tracked theme.
 When the grouping of a new cluster is debatable, give alternatives: a split into narrower clusters, or a merge with another proposed cluster, each listing the resulting clusters in full.
-Put every hit that is in no new cluster and no addition in unclustered, with the reason.
+Put every hit of the current session that is in no new cluster and no addition in unclustered, with the reason. Leave hits of earlier sessions out of unclustered.
 Use only tickers from the hits and from the tracked clusters' members. Every source is a URL copied exactly from the research or the tracked clusters; never invent one, and use null when there is none.`;
 
 const MEMBER_SCHEMA = {
@@ -109,16 +111,46 @@ export const PROPOSALS_SCHEMA = {
   },
 };
 
+interface PromptHit {
+  ticker: string;
+  business: string;
+  sessions: {
+    sessionDate: string;
+    catalyst: string;
+    catalystType: string;
+    source: string | null;
+  }[];
+}
+
+function hitsOf(research: SessionResearch[]): PromptHit[] {
+  const byTicker = new Map<string, PromptHit>();
+  const oldestFirst = [...research].sort((a, b) =>
+    a.sessionDate.value.localeCompare(b.sessionDate.value),
+  );
+  for (const { sessionDate, research: items } of oldestFirst) {
+    for (const item of items) {
+      const hit = byTicker.get(item.symbol) ?? {
+        ticker: item.symbol,
+        business: item.business,
+        sessions: [],
+      };
+      hit.business = item.business;
+      hit.sessions.push({
+        sessionDate: sessionDate.value,
+        catalyst: item.catalystToday,
+        catalystType: item.catalystType,
+        source: item.source,
+      });
+      byTicker.set(item.symbol, hit);
+    }
+  }
+  return [...byTicker.values()];
+}
+
 function promptOf(input: ClusterProposalInput): string {
   return JSON.stringify({
     sessionDate: input.scanDate.value,
-    hits: input.research.map((item) => ({
-      ticker: item.symbol,
-      business: item.business,
-      catalystToday: item.catalystToday,
-      catalystType: item.catalystType,
-      source: item.source,
-    })),
+    hits: hitsOf(input.research),
     trackedClusters: input.trackedClusters.map((cluster) => ({
       id: cluster.id,
       name: cluster.name,

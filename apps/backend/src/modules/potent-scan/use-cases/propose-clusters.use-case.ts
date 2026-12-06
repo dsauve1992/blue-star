@@ -11,9 +11,11 @@ import type { HitResearchRepository } from '../domain/repositories/hit-research.
 import type { ClusterRepository } from '../domain/repositories/cluster.repository.interface';
 import type { ProposalRepository } from '../domain/repositories/proposal.repository.interface';
 import {
+  CLUSTERING_WINDOW_SESSIONS,
   ClusterProposalError,
   type ClusterProposalResult,
   type ClusterProposer,
+  type SessionResearch,
 } from '../domain/services/cluster-proposer.service';
 import { validateProposals } from '../domain/services/proposal-validator';
 import { Proposal } from '../domain/entities/proposal';
@@ -64,6 +66,18 @@ export class ProposeClustersUseCase {
     if (research.length === 0) {
       throw new StateError(`No hit research for ${scanDate.value}`);
     }
+    const earlierSessions = await this.earlierSessionsOfWindow(scanDate);
+    const windowResearch: SessionResearch[] = [
+      ...earlierSessions,
+      { sessionDate: scanDate, research },
+    ];
+    const currentHitSymbols = new Set(scan.hits.map((hit) => hit.symbol));
+    const hitSymbols = new Set([
+      ...currentHitSymbols,
+      ...earlierSessions.flatMap((session) =>
+        session.research.map((item) => item.symbol),
+      ),
+    ]);
     const trackedClusters: TrackedClusterContext[] = (
       await this.clusterRepository.findAll('tracking')
     ).map((cluster) => ({
@@ -101,7 +115,7 @@ export class ProposeClustersUseCase {
     try {
       output = await this.proposer.propose({
         scanDate,
-        research,
+        research: windowResearch,
         trackedClusters,
       });
     } catch (error: unknown) {
@@ -117,10 +131,15 @@ export class ProposeClustersUseCase {
     }
 
     const { proposals, dropped } = validateProposals(output.proposals, {
-      hitSymbols: new Set(scan.hits.map((hit) => hit.symbol)),
+      hitSymbols,
+      currentHitSymbols,
       trackedClusters,
       knownSources: new Set([
-        ...research.flatMap((item) => (item.source ? [item.source] : [])),
+        ...windowResearch.flatMap((session) =>
+          session.research.flatMap((item) =>
+            item.source ? [item.source] : [],
+          ),
+        ),
         ...trackedClusters.flatMap((cluster) => [
           ...cluster.sources,
           ...cluster.activeMembers.flatMap((m) => (m.source ? [m.source] : [])),
@@ -178,5 +197,21 @@ export class ProposeClustersUseCase {
       droppedCount: dropped.length,
       usage: output.usage,
     };
+  }
+
+  private async earlierSessionsOfWindow(
+    scanDate: SessionDate,
+  ): Promise<SessionResearch[]> {
+    const earlierDates = (await this.scanRepository.listSessionDates())
+      .filter((date) => date.value < scanDate.value)
+      .sort((a, b) => a.value.localeCompare(b.value))
+      .slice(-(CLUSTERING_WINDOW_SESSIONS - 1));
+    const sessions = await Promise.all(
+      earlierDates.map(async (sessionDate) => ({
+        sessionDate,
+        research: await this.researchRepository.findByScanDate(sessionDate),
+      })),
+    );
+    return sessions.filter(({ research }) => research.length > 0);
   }
 }

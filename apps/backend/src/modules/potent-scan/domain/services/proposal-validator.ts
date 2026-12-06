@@ -15,6 +15,7 @@ export const MIN_NEW_CLUSTER_MEMBERS = 3;
 
 export interface ProposalValidationContext {
   hitSymbols: Set<string>;
+  currentHitSymbols: Set<string>;
   trackedClusters: TrackedClusterContext[];
   knownSources: Set<string>;
 }
@@ -38,6 +39,8 @@ export function validateProposals(
   );
   const isEligible = (ticker: string) =>
     context.hitSymbols.has(ticker) || trackedMembers.has(ticker);
+  const isAdditionEligible = (ticker: string) =>
+    context.currentHitSymbols.has(ticker) || trackedMembers.has(ticker);
 
   const knownSource = (url: string | null, label: string): string | null => {
     const trimmed = url?.trim();
@@ -85,6 +88,12 @@ export function validateProposals(
       dropped.push(
         `${label}: ${members.length} valid member(s), needs ${MIN_NEW_CLUSTER_MEMBERS}`,
       );
+      return null;
+    }
+    if (
+      !members.some((member) => context.currentHitSymbols.has(member.ticker))
+    ) {
+      dropped.push(`${label}: no member is a hit of the current session`);
       return null;
     }
     return {
@@ -140,8 +149,10 @@ export function validateProposals(
     const cluster = context.trackedClusters.find((c) => c.id === clusterId);
     if (!cluster) {
       dropped.push(`${label}: unknown tracked cluster`);
-    } else if (!isEligible(ticker)) {
-      dropped.push(`${label}: neither a hit nor a tracked member`);
+    } else if (!isAdditionEligible(ticker)) {
+      dropped.push(
+        `${label}: neither a hit of the current session nor a tracked member`,
+      );
     } else if (cluster.activeMembers.some((m) => m.ticker === ticker)) {
       dropped.push(`${label}: already an active member`);
     } else if (
@@ -165,8 +176,10 @@ export function validateProposals(
   const unclustered: UnclusteredHit[] = [];
   for (const item of raw.unclustered) {
     const ticker = normalizeTicker(item.ticker);
-    if (!context.hitSymbols.has(ticker)) {
-      dropped.push(`Unclustered ${ticker || '?'}: not a hit`);
+    if (!context.currentHitSymbols.has(ticker)) {
+      dropped.push(
+        `Unclustered ${ticker || '?'}: not a hit of the current session`,
+      );
     } else if (!unclustered.some((kept) => kept.ticker === ticker)) {
       unclustered.push({ ticker, reason: item.reason.trim() });
     }

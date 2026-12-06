@@ -8,6 +8,7 @@ import {
   Input,
   Label,
 } from "src/global/design-system";
+import { PhaseBadge } from "./PhaseBadge";
 import type { ClusterDetail } from "../api/potent-scan.client";
 import { useCloseCluster } from "../hooks/use-close-cluster";
 import { useUpdateCluster } from "../hooks/use-update-cluster";
@@ -130,6 +131,7 @@ export function ClusterHeader({ cluster }: { cluster: ClusterDetail }) {
           <Badge variant={isClosed ? "secondary" : "success"}>
             {isClosed ? "Closed" : "Tracking"}
           </Badge>
+          {cluster.phase && <PhaseBadge phase={cluster.phase} />}
         </div>
         {cluster.description && (
           <p className="mt-1 text-slate-600 dark:text-slate-300">

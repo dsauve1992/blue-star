@@ -111,6 +111,7 @@ describe('GetClusterUseCase', () => {
         },
       ],
       dailyTierCounts: [],
+      phase: null,
     });
   });
 

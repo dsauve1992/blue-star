@@ -4,6 +4,10 @@ import {
   MemberTier,
 } from '../domain/value-objects/member-tier';
 import { Tier } from '../domain/value-objects/potent-scan-stock';
+import {
+  ClusterPhase,
+  clusterPhaseOf,
+} from '../domain/value-objects/cluster-phase';
 
 export interface ClusterMemberDto {
   ticker: string;
@@ -70,6 +74,7 @@ export interface DailyTierCountsDto {
 export interface ClusterDetailDto extends ClusterDto {
   members: ClusterMemberDetailDto[];
   dailyTierCounts: DailyTierCountsDto[];
+  phase: ClusterPhase | null;
 }
 
 export interface LeadSharePointDto {
@@ -81,6 +86,7 @@ export interface ClusterSummaryDto extends ClusterDto {
   leadCount: number;
   leadShare: LeadSharePointDto[];
   dailyTierCounts: DailyTierCountsDto[];
+  phase: ClusterPhase | null;
 }
 
 const toDailyTierCountsDtos = (
@@ -117,6 +123,7 @@ export const toClusterDetailDto = (
       };
     }),
     dailyTierCounts: toDailyTierCountsDtos(dailyCounts),
+    phase: clusterPhaseOf(dailyCounts),
   };
 };
 
@@ -132,4 +139,5 @@ export const toClusterSummaryDto = (
     share: counts.lead / (counts.lead + counts.mediocre + counts.lag),
   })),
   dailyTierCounts: toDailyTierCountsDtos(dailyCounts),
+  phase: clusterPhaseOf(dailyCounts),
 });

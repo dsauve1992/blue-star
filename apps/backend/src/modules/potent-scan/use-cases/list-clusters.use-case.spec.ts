@@ -50,6 +50,7 @@ describe('ListClustersUseCase', () => {
           leadCount: 0,
           leadShare: [],
           dailyTierCounts: [],
+          phase: null,
         },
       ],
     });

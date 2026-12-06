@@ -53,10 +53,13 @@ export interface LeadSharePoint {
   share: number;
 }
 
+export type ClusterPhase = "broadening" | "saturated" | "steady" | "draining";
+
 export interface Cluster extends ClusterBase<ClusterMember> {
   leadCount: number;
   leadShare: LeadSharePoint[];
   dailyTierCounts: DailyTierCounts[];
+  phase: ClusterPhase | null;
 }
 
 export interface MemberTierPoint {
@@ -79,6 +82,7 @@ export interface DailyTierCounts {
 
 export interface ClusterDetail extends ClusterBase<ClusterMemberDetail> {
   dailyTierCounts: DailyTierCounts[];
+  phase: ClusterPhase | null;
 }
 
 export interface UpdateClusterRequest {

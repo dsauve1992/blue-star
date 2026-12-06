@@ -18,10 +18,20 @@ describe('validateProposals', () => {
     activeMembers: [{ ticker: 'TRK', source: null }],
   };
   const context = {
-    hitSymbols: new Set(['AAA', 'BBB', 'CCC', 'DDD', 'EEE', 'FFF']),
+    hitSymbols: new Set([
+      'AAA',
+      'BBB',
+      'CCC',
+      'DDD',
+      'EEE',
+      'FFF',
+      'PRV',
+      'PRW',
+    ]),
+    currentHitSymbols: new Set(['AAA', 'BBB', 'CCC', 'DDD', 'EEE', 'FFF']),
     trackedClusters: [tracked],
     knownSources: new Set(
-      ['AAA', 'BBB', 'CCC', 'DDD', 'EEE', 'FFF'].map(
+      ['AAA', 'BBB', 'CCC', 'DDD', 'EEE', 'FFF', 'PRV', 'PRW'].map(
         (ticker) => `https://news.example.com/${ticker}`,
       ),
     ),
@@ -117,6 +127,37 @@ describe('validateProposals', () => {
     );
 
     expect(result.proposals.newClusters).toEqual([proposedCluster()]);
+  });
+
+  it('should keep a cluster that combines hits of earlier sessions with a hit of the current session', () => {
+    const cluster = proposedCluster({
+      members: ['PRV', 'PRW', 'AAA'].map((t) => proposedMember(t)),
+    });
+
+    const result = validateProposals(set({ newClusters: [cluster] }), context);
+
+    expect(result.proposals.newClusters).toEqual([cluster]);
+    expect(result.dropped).toEqual([]);
+  });
+
+  it('should drop a cluster with no hit of the current session', () => {
+    const result = validateProposals(
+      set({
+        newClusters: [
+          proposedCluster({
+            members: ['PRV', 'PRW', 'TRK'].map((t) =>
+              proposedMember(t, { source: null }),
+            ),
+          }),
+        ],
+      }),
+      context,
+    );
+
+    expect(result.proposals.newClusters).toEqual([]);
+    expect(result.dropped).toEqual([
+      'Cluster "Nuclear fuel": no member is a hit of the current session',
+    ]);
   });
 
   it('should keep a ticker that belongs to two valid clusters', () => {
@@ -283,7 +324,28 @@ describe('validateProposals', () => {
       `Addition FFF to ${unknownId}: unknown tracked cluster`,
       'Addition FFF to not-a-uuid: unknown tracked cluster',
       `Addition TRK to ${CLUSTER_ID}: already an active member`,
-      `Addition ZZZ to ${CLUSTER_ID}: neither a hit nor a tracked member`,
+      `Addition ZZZ to ${CLUSTER_ID}: neither a hit of the current session nor a tracked member`,
+    ]);
+  });
+
+  it('should drop an addition of a hit from an earlier session of the window', () => {
+    const result = validateProposals(
+      set({
+        additions: [
+          {
+            existingClusterId: CLUSTER_ID,
+            ticker: 'PRV',
+            reason: 'r',
+            source: null,
+          },
+        ],
+      }),
+      context,
+    );
+
+    expect(result.proposals.additions).toEqual([]);
+    expect(result.dropped).toEqual([
+      `Addition PRV to ${CLUSTER_ID}: neither a hit of the current session nor a tracked member`,
     ]);
   });
 
@@ -294,6 +356,7 @@ describe('validateProposals', () => {
           { ticker: 'ddd', reason: 'Idiosyncratic earnings beat' },
           { ticker: 'DDD', reason: 'again' },
           { ticker: 'ZZZ', reason: 'not a hit' },
+          { ticker: 'PRV', reason: 'earlier session' },
         ],
       }),
       context,
@@ -302,6 +365,9 @@ describe('validateProposals', () => {
     expect(result.proposals.unclustered).toEqual([
       { ticker: 'DDD', reason: 'Idiosyncratic earnings beat' },
     ]);
-    expect(result.dropped).toEqual(['Unclustered ZZZ: not a hit']);
+    expect(result.dropped).toEqual([
+      'Unclustered ZZZ: not a hit of the current session',
+      'Unclustered PRV: not a hit of the current session',
+    ]);
   });
 });

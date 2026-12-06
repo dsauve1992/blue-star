@@ -12,6 +12,7 @@ import { activeMembers } from "../utils/cluster-members";
 import { formatTimestampDate } from "../utils/format";
 import { ClusterCardGrid } from "./ClusterCardGrid";
 import { LeadShareSparkline } from "./LeadShareSparkline";
+import { PhaseBadge } from "./PhaseBadge";
 import { SegmentedControl } from "./SegmentedControl";
 
 const STATUSES: { id: ClusterStatus; label: string }[] = [
@@ -104,6 +105,7 @@ export function ClustersTab() {
                 </th>
                 <th className={`${HEADER_CLASS} text-right`}>Lead / active</th>
                 <th className={`${HEADER_CLASS} text-left`}>Lead share</th>
+                <th className={`${HEADER_CLASS} text-left`}>Phase</th>
                 <th
                   className={`${HEADER_CLASS} hidden sm:table-cell text-right`}
                   title="Sessions with tier data, starting at the session before the first member joined"
@@ -146,6 +148,9 @@ export function ClustersTab() {
                   </td>
                   <td className="px-2 sm:px-4 py-2">
                     <LeadShareSparkline points={cluster.leadShare} />
+                  </td>
+                  <td className="px-2 sm:px-4 py-2">
+                    <PhaseBadge phase={cluster.phase} />
                   </td>
                   <td className="hidden sm:table-cell px-2 sm:px-4 py-2 text-right font-mono tabular-nums">
                     {cluster.leadShare.length}

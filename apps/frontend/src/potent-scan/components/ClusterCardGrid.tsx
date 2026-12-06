@@ -4,6 +4,7 @@ import type { Cluster } from "../api/potent-scan.client";
 import { activeMembers } from "../utils/cluster-members";
 import { formatTimestampDate } from "../utils/format";
 import { ClusterProgressionSparkline } from "./ClusterProgressionSparkline";
+import { PhaseBadge } from "./PhaseBadge";
 
 const MAX_TICKERS = 10;
 
@@ -55,6 +56,10 @@ function ClusterCard({ cluster }: { cluster: Cluster }) {
               <span className="font-mono text-lg tabular-nums">
                 {cluster.leadCount} / {members.length}
               </span>
+            </div>
+            <div className="flex items-baseline justify-between gap-4">
+              <span className={LABEL_CLASS}>Phase</span>
+              <PhaseBadge phase={cluster.phase} />
             </div>
             <ClusterProgressionSparkline days={cluster.dailyTierCounts} />
           </div>

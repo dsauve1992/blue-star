@@ -31,16 +31,28 @@ const message = (text: string, stopReason = 'end_turn'): Anthropic.Message =>
     },
   }) as unknown as Anthropic.Message;
 
+const researchOf = (symbol: string, catalystToday: string) => ({
+  symbol,
+  business: `${symbol} business`,
+  catalystToday,
+  catalystType: 'sector' as const,
+  source: `https://news.example.com/${symbol}/${catalystToday}`,
+  model: 'claude-haiku-5-5',
+});
+
 const input = {
   scanDate: SessionDate.of('2026-11-25'),
   research: [
     {
-      symbol: 'AAA',
-      business: 'Fuel supplier',
-      catalystToday: 'DOE loan program',
-      catalystType: 'sector' as const,
-      source: 'https://news.example.com/AAA',
-      model: 'claude-haiku-5-5',
+      sessionDate: SessionDate.of('2026-11-25'),
+      research: [researchOf('AAA', 'DOE loan program')],
+    },
+    {
+      sessionDate: SessionDate.of('2026-11-24'),
+      research: [
+        researchOf('AAA', 'Fuel contract'),
+        researchOf('BBB', 'Fuel contract'),
+      ],
     },
   ],
   trackedClusters: [
@@ -97,15 +109,41 @@ describe('AnthropicClusterProposer', () => {
     expect(params.system).toContain(
       'A tracked cluster is a theme that outlives the catalyst that revealed it',
     );
+    expect(params.system).toContain(
+      'it must include at least one hit of the current session',
+    );
     expect(JSON.parse(params.messages[0].content as string)).toEqual({
       sessionDate: '2026-11-25',
       hits: [
         {
           ticker: 'AAA',
-          business: 'Fuel supplier',
-          catalystToday: 'DOE loan program',
-          catalystType: 'sector',
-          source: 'https://news.example.com/AAA',
+          business: 'AAA business',
+          sessions: [
+            {
+              sessionDate: '2026-11-24',
+              catalyst: 'Fuel contract',
+              catalystType: 'sector',
+              source: 'https://news.example.com/AAA/Fuel contract',
+            },
+            {
+              sessionDate: '2026-11-25',
+              catalyst: 'DOE loan program',
+              catalystType: 'sector',
+              source: 'https://news.example.com/AAA/DOE loan program',
+            },
+          ],
+        },
+        {
+          ticker: 'BBB',
+          business: 'BBB business',
+          sessions: [
+            {
+              sessionDate: '2026-11-24',
+              catalyst: 'Fuel contract',
+              catalystType: 'sector',
+              source: 'https://news.example.com/BBB/Fuel contract',
+            },
+          ],
         },
       ],
       trackedClusters: [

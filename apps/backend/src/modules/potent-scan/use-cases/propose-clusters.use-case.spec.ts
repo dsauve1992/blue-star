@@ -79,6 +79,8 @@ describe('ProposeClustersUseCase', () => {
   let proposer: FakeClusterProposer;
   let proposals: jest.Mocked<ProposalRepository>;
   let useCase: ProposeClustersUseCase;
+  let scans: jest.Mocked<PotentScanRepository>;
+  let researchRepository: jest.Mocked<HitResearchRepository>;
 
   beforeEach(async () => {
     jest.useFakeTimers({ now: NOW });
@@ -110,7 +112,7 @@ describe('ProposeClustersUseCase', () => {
       findByScanDate: jest.fn(),
       findLatestSucceededRun: jest.fn(),
     };
-    const scans: jest.Mocked<PotentScanRepository> = {
+    scans = {
       replace: jest.fn(),
       exists: jest.fn(),
       findBySessionDate: jest.fn().mockResolvedValue(
@@ -122,9 +124,9 @@ describe('ProposeClustersUseCase', () => {
         }),
       ),
       findLatest: jest.fn(),
-      listSessionDates: jest.fn(),
+      listSessionDates: jest.fn().mockResolvedValue([SCAN_DATE]),
     };
-    const researchRepository: jest.Mocked<HitResearchRepository> = {
+    researchRepository = {
       saveRun: jest.fn(),
       recordRun: jest.fn(),
       findByScanDate: jest
@@ -167,7 +169,12 @@ describe('ProposeClustersUseCase', () => {
     expect(proposer.inputs).toEqual([
       {
         scanDate: SCAN_DATE,
-        research: ['AAA', 'BBB', 'CCC', 'DDD', 'EEE'].map(research),
+        research: [
+          {
+            sessionDate: SCAN_DATE,
+            research: ['AAA', 'BBB', 'CCC', 'DDD', 'EEE'].map(research),
+          },
+        ],
         trackedClusters: [
           {
             id: CLUSTER_ID,
@@ -179,6 +186,66 @@ describe('ProposeClustersUseCase', () => {
         ],
       },
     ]);
+  });
+
+  it('should send the research of the two previous scanned sessions, oldest first', async () => {
+    const older = SessionDate.of('2026-11-21');
+    const previous = SessionDate.of('2026-11-24');
+    const empty = SessionDate.of('2026-11-20');
+    const later = SessionDate.of('2026-11-26');
+    scans.listSessionDates.mockResolvedValue([
+      later,
+      SCAN_DATE,
+      previous,
+      older,
+      empty,
+    ]);
+    researchRepository.findByScanDate.mockImplementation((date) =>
+      Promise.resolve(
+        date.value === SCAN_DATE.value
+          ? ['AAA', 'BBB', 'CCC', 'DDD', 'EEE'].map(research)
+          : date.value === previous.value
+            ? [research('PRV')]
+            : date.value === older.value
+              ? [research('OLD')]
+              : [],
+      ),
+    );
+
+    await useCase.execute({ sessionDate: SCAN_DATE });
+
+    expect(proposer.inputs[0].research).toEqual([
+      { sessionDate: older, research: [research('OLD')] },
+      { sessionDate: previous, research: [research('PRV')] },
+      {
+        sessionDate: SCAN_DATE,
+        research: ['AAA', 'BBB', 'CCC', 'DDD', 'EEE'].map(research),
+      },
+    ]);
+  });
+
+  it('should accept members from earlier sessions of the window in a new cluster', async () => {
+    const previous = SessionDate.of('2026-11-24');
+    scans.listSessionDates.mockResolvedValue([SCAN_DATE, previous]);
+    researchRepository.findByScanDate.mockImplementation((date) =>
+      Promise.resolve(
+        date.value === SCAN_DATE.value
+          ? ['AAA', 'BBB', 'CCC', 'DDD', 'EEE'].map(research)
+          : [research('PRV')],
+      ),
+    );
+    const mixed = proposedCluster({
+      members: ['PRV', 'AAA', 'BBB'].map((t) => proposedMember(t)),
+    });
+    proposer.respond({
+      proposals: { newClusters: [mixed], additions: [], unclustered: [] },
+      usage,
+    });
+
+    const result = await useCase.execute({ sessionDate: SCAN_DATE });
+
+    expect(result.newClusterCount).toBe(1);
+    expect(result.droppedCount).toBe(0);
   });
 
   it('should store the validated proposals as pending with the run usage and unclustered hits', async () => {

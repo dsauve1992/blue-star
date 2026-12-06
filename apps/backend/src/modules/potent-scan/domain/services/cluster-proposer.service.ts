@@ -5,9 +5,16 @@ import {
 } from '../value-objects/cluster-proposal';
 import { SessionDate } from '../value-objects/session-date';
 
+export const CLUSTERING_WINDOW_SESSIONS = 3;
+
+export interface SessionResearch {
+  sessionDate: SessionDate;
+  research: HitResearch[];
+}
+
 export interface ClusterProposalInput {
   scanDate: SessionDate;
-  research: HitResearch[];
+  research: SessionResearch[];
   trackedClusters: TrackedClusterContext[];
 }
 
