@@ -4,6 +4,7 @@ import { DatabaseModule } from '../../config/database.module';
 import { MarketDataModule } from '../market-data/market-data.module';
 import { NotificationModule } from '../notification/notification.module';
 import { StockAnalysisModule } from '../stock-analysis/stock-analysis.module';
+import { StockClassificationModule } from '../stock-classification/stock-classification.module';
 import { PotentScanController } from './api/potent-scan.controller';
 import { ClusterController } from './api/cluster.controller';
 import { ProposalController } from './api/proposal.controller';
@@ -57,6 +58,7 @@ import {
     MarketDataModule,
     NotificationModule,
     StockAnalysisModule,
+    StockClassificationModule,
   ],
   controllers: [PotentScanController, ClusterController, ProposalController],
   providers: [

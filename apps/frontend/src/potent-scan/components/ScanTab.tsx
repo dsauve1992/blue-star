@@ -12,9 +12,10 @@ import { usePotentScan } from "../hooks/use-potent-scan";
 import { useClusters } from "../hooks/use-clusters";
 import { ScanDateNavigator } from "./ScanDateNavigator";
 import {
-  ALL_INDUSTRIES,
+  ALL_INDUSTRY_GROUPS,
   ScanHitsFilters,
   type ScanHitsFilterValues,
+  UNCLASSIFIED_INDUSTRY_GROUP,
 } from "./ScanHitsFilters";
 import { ScanHitsTable } from "./ScanHitsTable";
 import { CreateClusterForm } from "./CreateClusterForm";
@@ -22,7 +23,7 @@ import { ProposalsPanel } from "./ProposalsPanel";
 
 const INITIAL_FILTERS: ScanHitsFilterValues = {
   tier: "all",
-  industry: ALL_INDUSTRIES,
+  industryGroup: ALL_INDUSTRY_GROUPS,
   cluster: "all",
 };
 
@@ -48,8 +49,9 @@ function matchesFilters(
   const inCluster = clustersByTicker.has(hit.symbol);
   return (
     (filters.tier === "all" || hit.tier === filters.tier) &&
-    (filters.industry === ALL_INDUSTRIES ||
-      hit.industry === filters.industry) &&
+    (filters.industryGroup === ALL_INDUSTRY_GROUPS ||
+      (hit.industryGroup ?? UNCLASSIFIED_INDUSTRY_GROUP) ===
+        filters.industryGroup) &&
     (filters.cluster === "all" ||
       (filters.cluster === "in" ? inCluster : !inCluster))
   );
@@ -76,8 +78,17 @@ export function ScanTab() {
   );
 
   const hits = useMemo(() => scan.data?.hits ?? [], [scan.data]);
-  const industries = useMemo(
-    () => [...new Set(hits.map((hit) => hit.industry))].sort(),
+  const industryGroups = useMemo(
+    () =>
+      [
+        ...new Set(
+          hits.flatMap((hit) => (hit.industryGroup ? [hit.industryGroup] : [])),
+        ),
+      ].sort(),
+    [hits],
+  );
+  const hasUnclassified = useMemo(
+    () => hits.some((hit) => hit.industryGroup === null),
     [hits],
   );
   const visibleHits = useMemo(
@@ -98,7 +109,10 @@ export function ScanTab() {
 
   const handleScanDateChange = (date: string) => {
     setSelectedDate(date);
-    setFilters((previous) => ({ ...previous, industry: ALL_INDUSTRIES }));
+    setFilters((previous) => ({
+      ...previous,
+      industryGroup: ALL_INDUSTRY_GROUPS,
+    }));
     resetSelection();
   };
 
@@ -171,7 +185,8 @@ export function ScanTab() {
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 p-4 dark:border-slate-700">
           <ScanHitsFilters
             values={filters}
-            industries={industries}
+            industryGroups={industryGroups}
+            hasUnclassified={hasUnclassified}
             onChange={setFilters}
           />
           <Button
