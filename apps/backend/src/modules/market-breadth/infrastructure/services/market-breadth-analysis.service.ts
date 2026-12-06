@@ -61,7 +61,7 @@ async function runWithConcurrency<T, R>(
 function toBreadthCandles(pricePoints: PricePoint[]): BreadthCandle[] {
   return pricePoints
     .map((p) => ({
-      date: BreadthDate.of(p.date).toISOString(),
+      date: BreadthDate.ofBarDate(p.date).toISOString(),
       high: p.high,
       low: p.low,
       close: p.close,
