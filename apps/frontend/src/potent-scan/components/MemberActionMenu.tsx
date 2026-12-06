@@ -39,7 +39,11 @@ export function MemberActionMenu({
   }, [isOpen]);
 
   return (
-    <div ref={containerRef} className="relative ml-auto shrink-0">
+    <div
+      ref={containerRef}
+      onClick={(e) => e.stopPropagation()}
+      className="relative ml-auto shrink-0"
+    >
       <button
         type="button"
         aria-haspopup="true"
