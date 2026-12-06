@@ -4,6 +4,8 @@ import { GetOrFetchStockClassificationUseCase } from '../use-cases/get-or-fetch-
 
 export interface GetStockClassificationApiResponseDto {
   symbol: string;
+  sector: string | null;
+  industry: string | null;
   industryGroup: string | null;
 }
 
@@ -31,6 +33,8 @@ export class StockClassificationController {
     );
     return {
       symbol: symbol.value,
+      sector: classification.sector,
+      industry: classification.industry,
       industryGroup: classification.industryGroup,
     };
   }

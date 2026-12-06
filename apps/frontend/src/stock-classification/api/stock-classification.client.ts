@@ -2,6 +2,8 @@ import { apiClient } from "../../global/api/api-instance";
 
 export interface StockClassificationResponse {
   symbol: string;
+  sector: string | null;
+  industry: string | null;
   industryGroup: string | null;
 }
 
