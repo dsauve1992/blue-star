@@ -1,4 +1,5 @@
 import {
+  PythonProtocolError,
   PythonScriptError,
   PythonScriptRunner,
 } from '../../../../shared/services/python-script-runner';
@@ -12,34 +13,33 @@ jest.mock('../../../../shared/services/python-script-runner', () => ({
 }));
 
 describe('PythonHeadlineSource', () => {
-  let run: jest.Mock;
+  let runJsonLine: jest.Mock;
 
   beforeEach(() => {
-    run = jest.fn();
+    runJsonLine = jest.fn();
     jest
       .mocked(PythonScriptRunner)
-      .mockImplementation(() => ({ run }) as unknown as PythonScriptRunner);
+      .mockImplementation(
+        () => ({ runJsonLine }) as unknown as PythonScriptRunner,
+      );
   });
 
   it('should map headlines per symbol and keep per-ticker fetch errors', async () => {
-    run.mockResolvedValue({
-      stdout: JSON.stringify({
-        headlines: {
-          AAA: {
-            items: [
-              {
-                title: 'AAA beats',
-                publisher: 'Reuters',
-                url: 'https://news.example.com/aaa',
-                published_at: '2026-11-25T21:00:00Z',
-              },
-            ],
-            error: null,
-          },
-          BBB: { items: [], error: 'Yahoo down' },
+    runJsonLine.mockResolvedValue({
+      headlines: {
+        AAA: {
+          items: [
+            {
+              title: 'AAA beats',
+              publisher: 'Reuters',
+              url: 'https://news.example.com/aaa',
+              published_at: '2026-11-25T21:00:00Z',
+            },
+          ],
+          error: null,
         },
-      }),
-      stderr: '',
+        BBB: { items: [], error: 'Yahoo down' },
+      },
     });
 
     const result = await new PythonHeadlineSource().fetch([
@@ -48,7 +48,7 @@ describe('PythonHeadlineSource', () => {
       'CCC',
     ]);
 
-    expect(run).toHaveBeenNthCalledWith(
+    expect(runJsonLine).toHaveBeenNthCalledWith(
       1,
       ['--tickers', 'AAA,BBB,CCC'],
       expect.any(Object),
@@ -76,7 +76,7 @@ describe('PythonHeadlineSource', () => {
   });
 
   it('should fail when the script fails', async () => {
-    run.mockRejectedValue(
+    runJsonLine.mockRejectedValue(
       new PythonScriptError('boom', 1, false, '', 'ImportError: yfinance'),
     );
 
@@ -84,4 +84,29 @@ describe('PythonHeadlineSource', () => {
       'Headline fetch failed. Exit code: 1. Stderr: ImportError: yfinance',
     );
   });
+
+  it.each([
+    [
+      'no-json-line',
+      undefined,
+      'Headline fetch returned no JSON. Output: noise',
+    ],
+    [
+      'unparseable',
+      undefined,
+      'Headline fetch returned invalid JSON. Output: noise',
+    ],
+    ['script-error', 'rate limited', 'Headline fetch failed: rate limited'],
+  ] as const)(
+    'should map a %s protocol error',
+    async (kind, scriptError, message) => {
+      runJsonLine.mockRejectedValue(
+        new PythonProtocolError(kind, 'noise', 0, '', scriptError),
+      );
+
+      await expect(new PythonHeadlineSource().fetch(['AAA'])).rejects.toThrow(
+        message,
+      );
+    },
+  );
 });

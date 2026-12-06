@@ -5,11 +5,13 @@ import {
   StockClassifierService,
 } from '../../domain/services/stock-classifier.service';
 import {
+  PythonProtocolError,
   PythonScriptError,
   PythonScriptRunner,
 } from '../../../../shared/services/python-script-runner';
 
 interface ClassifierJsonResponse {
+  error?: string | null;
   ticker: string;
   sector: string;
   industry: string;
@@ -27,31 +29,14 @@ export class PythonStockClassifierService implements StockClassifierService {
       throw new Error(`Invalid ticker for classifier: ${ticker}`);
     }
 
-    let stdout: string;
-    try {
-      const result = await this.runner.run([safeTicker], {
-        timeoutMs: 30000,
-        maxBufferBytes: 1024 * 1024,
-      });
-      stdout = result.stdout;
-    } catch (execError: unknown) {
-      if (!(execError instanceof PythonScriptError)) throw execError;
-      this.logger.error(
-        `Classifier exec failed for ${safeTicker}: ${execError.message}; stderr=${execError.stderr}`,
-      );
-      throw new Error(
-        `Python classifier failed for ${safeTicker}: ${execError.message}`,
-      );
-    }
-
-    const trimmed = stdout.trim();
     let parsed: ClassifierJsonResponse;
     try {
-      parsed = JSON.parse(trimmed) as ClassifierJsonResponse;
-    } catch {
-      throw new Error(
-        `Classifier returned invalid JSON for ${safeTicker}: ${trimmed.substring(0, 200)}`,
+      parsed = await this.runner.runJsonLine<ClassifierJsonResponse>(
+        [safeTicker],
+        { timeoutMs: 30000, maxBufferBytes: 1024 * 1024 },
       );
+    } catch (error: unknown) {
+      throw this.toClassifierError(error, safeTicker);
     }
 
     return {
@@ -60,5 +45,29 @@ export class PythonStockClassifierService implements StockClassifierService {
       industry: parsed.industry,
       industryKey: parsed.industryKey,
     };
+  }
+
+  private toClassifierError(error: unknown, ticker: string): unknown {
+    if (error instanceof PythonScriptError) {
+      this.logger.error(
+        `Classifier exec failed for ${ticker}: ${error.message}; stderr=${error.stderr}`,
+      );
+      return new Error(
+        `Python classifier failed for ${ticker}: ${error.message}`,
+      );
+    }
+    if (!(error instanceof PythonProtocolError)) return error;
+
+    switch (error.kind) {
+      case 'no-json-line':
+      case 'unparseable':
+        return new Error(
+          `Classifier returned invalid JSON for ${ticker}: ${error.stdout.trim().substring(0, 200)}`,
+        );
+      case 'script-error':
+        return new Error(
+          `Python classifier failed for ${ticker}: ${error.scriptError}`,
+        );
+    }
   }
 }
