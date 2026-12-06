@@ -4,6 +4,9 @@ import {
   PythonScriptRunner,
 } from '../../../../shared/services/python-script-runner';
 
+const PROGRESS_LINE =
+  /^(🔍 Fetching themes|✅ Found \d+ (themes|tickers)|📊 Processing theme \d+\/\d+:)/;
+
 interface ThemeExtractorResponse {
   theme: string;
   tickers: string[];
@@ -52,8 +55,14 @@ export class PythonThemeExtractorService {
       }
     }
 
-    if (stderr && !stderr.includes('Found') && !stderr.includes('Processing')) {
-      this.logger.warn(`Python theme extractor stderr: ${stderr}`);
+    const diagnostics = stderr
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => line && !PROGRESS_LINE.test(line));
+    if (diagnostics.length > 0) {
+      this.logger.warn(
+        `Python theme extractor stderr: ${diagnostics.join('\n')}`,
+      );
     }
 
     const stdoutTrimmed = stdout.trim();
