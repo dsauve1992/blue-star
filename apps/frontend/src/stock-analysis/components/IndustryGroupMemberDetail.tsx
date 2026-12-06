@@ -4,7 +4,7 @@ import { ChevronDown, RefreshCw } from "lucide-react";
 import { Button, LoadingSpinner } from "src/global/design-system";
 import { useRsBenchmarkChart } from "src/market-data/hooks/use-rs-benchmark-chart";
 import { useFinancialReport } from "src/fundamental/hooks/use-financial-report";
-import { useCompanyProfile } from "src/market-data/hooks/use-company-profile";
+import { useStockClassification } from "src/stock-classification/hooks/use-stock-classification";
 import { useIndustryGroupSymbol } from "src/sector-rotation/hooks/use-industry-group-symbol";
 import { useIndustryGroupQuadrantHistory } from "src/sector-rotation/hooks/use-industry-group-quadrant-history";
 import { buildQuadrantSegments } from "src/stock-analysis/utils/quadrant-segments";
@@ -43,7 +43,7 @@ export function IndustryGroupMemberDetail({
     [interval],
   );
 
-  const { data: profileData } = useCompanyProfile(symbol);
+  const { data: classificationData } = useStockClassification(symbol);
 
   const groupSymbol = useIndustryGroupSymbol(industryGroup);
   const {
@@ -96,13 +96,13 @@ export function IndustryGroupMemberDetail({
       <header className="relative z-30 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2.5 border-b border-slate-700/50 bg-slate-800/30 backdrop-blur-xl">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0">
           <h2 className="text-xl font-bold text-white">{symbol}</h2>
-          {profileData?.profile?.sector && (
+          {classificationData?.sector && (
             <span className="text-xs text-slate-400">
-              {profileData.profile.sector}
-              {profileData.profile.industry && (
+              {classificationData.sector}
+              {classificationData.industry && (
                 <span className="text-slate-500">
                   {" "}
-                  · {profileData.profile.industry}
+                  · {classificationData.industry}
                 </span>
               )}
             </span>

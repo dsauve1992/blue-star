@@ -1,13 +1,3 @@
-export interface CompanyProfileApiDto {
-  symbol: string;
-  sector: string;
-  industry: string;
-}
-
-export interface GetCompanyProfileApiResponseDto {
-  profile: CompanyProfileApiDto;
-}
-
 export interface ChartCandleApiDto {
   time: string | number;
   open: number;

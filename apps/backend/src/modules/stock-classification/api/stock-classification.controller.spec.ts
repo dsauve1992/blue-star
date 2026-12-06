@@ -16,11 +16,15 @@ describe('StockClassificationController', () => {
   let app: INestApplication;
   const classify = jest.fn();
   const server = () => app.getHttpServer() as Server;
-  const classification = (industryGroup: string | null) =>
+  const classification = (
+    industryGroup: string | null,
+    sector: string | null = 'Technology',
+    industry: string | null = 'Consumer Electronics',
+  ) =>
     StockClassification.create({
       ticker: 'AAPL',
-      sector: 'Technology',
-      industry: 'Consumer Electronics',
+      sector,
+      industry,
       industryKey: 'consumer-electronics',
       industryGroup,
     });
@@ -45,7 +49,7 @@ describe('StockClassificationController', () => {
     await app.close();
   });
 
-  it('returns the industry group of a classified symbol', async () => {
+  it('returns the sector, industry and industry group of a classified symbol', async () => {
     classify.mockResolvedValue(classification('Technology Hardware'));
 
     const response = await request(server())
@@ -54,6 +58,8 @@ describe('StockClassificationController', () => {
 
     expect(response.body).toEqual({
       symbol: 'AAPL',
+      sector: 'Technology',
+      industry: 'Consumer Electronics',
       industryGroup: 'Technology Hardware',
     });
     expect(classify).toHaveBeenCalledWith('AAPL');
@@ -66,7 +72,27 @@ describe('StockClassificationController', () => {
       .get('/stock-classification/AAPL')
       .expect(200);
 
-    expect(response.body).toEqual({ symbol: 'AAPL', industryGroup: null });
+    expect(response.body).toEqual({
+      symbol: 'AAPL',
+      sector: 'Technology',
+      industry: 'Consumer Electronics',
+      industryGroup: null,
+    });
+  });
+
+  it('returns a null sector and industry when the symbol has none', async () => {
+    classify.mockResolvedValue(classification(null, null, null));
+
+    const response = await request(server())
+      .get('/stock-classification/AAPL')
+      .expect(200);
+
+    expect(response.body).toEqual({
+      symbol: 'AAPL',
+      sector: null,
+      industry: null,
+      industryGroup: null,
+    });
   });
 
   it('responds 500 when the classifier throws', async () => {

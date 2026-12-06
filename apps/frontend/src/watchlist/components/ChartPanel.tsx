@@ -10,7 +10,6 @@ import {
 } from "src/market-data/api/chart-data.client";
 import type { MovingAverageConfig } from "src/market-data/utils/chart-utils";
 import type { Watchlist } from "../api/watchlist.client";
-import { useCompanyProfile } from "src/market-data/hooks/use-company-profile";
 import { useLatestSectorStatus } from "src/sector-rotation/hooks/use-latest-sector-status";
 import { useStockClassification } from "src/stock-classification/hooks/use-stock-classification";
 import { useIndustryGroupSymbol } from "src/sector-rotation/hooks/use-industry-group-symbol";
@@ -91,13 +90,13 @@ export function ChartPanel({
   const [showFinancialFooter, setShowFinancialFooter] = useState(true);
   const emptyState = getEmptyStateCopy(watchlistsError, selectedWatchlist);
 
-  const { data: profileData } = useCompanyProfile(symbol);
   const { data: industryGroupStatusData } = useLatestSectorStatus(
     INDUSTRY_GROUP_UNIVERSE_ID,
   );
 
-  const sectorName = profileData?.profile?.sector ?? null;
   const { data: classificationData } = useStockClassification(symbol);
+  const sectorName = classificationData?.sector ?? null;
+  const industryName = classificationData?.industry ?? null;
   const industryGroup = classificationData?.industryGroup ?? null;
 
   const groupSymbol = useIndustryGroupSymbol(industryGroup);
@@ -130,10 +129,10 @@ export function ChartPanel({
             {sectorName && (
               <span className="text-xs text-slate-400">
                 {sectorName}
-                {profileData?.profile?.industry && (
+                {industryName && (
                   <span className="text-slate-500">
                     {" "}
-                    · {profileData.profile.industry}
+                    · {industryName}
                   </span>
                 )}
               </span>

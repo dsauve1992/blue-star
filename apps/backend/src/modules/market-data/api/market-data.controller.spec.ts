@@ -5,13 +5,11 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { DomainErrorFilter } from '../../../common/filters/domain-error.filter';
 import { GetChartDataUseCase } from '../use-cases/get-chart-data.use-case';
-import { GetCompanyProfileUseCase } from '../use-cases/get-company-profile.use-case';
 import { MarketDataApiMapper } from './market-data-api.mapper';
 import { MarketDataController } from './market-data.controller';
 
 describe('MarketDataController', () => {
   let app: INestApplication;
-  const profile = jest.fn();
   const chart = jest.fn();
   const server = () => app.getHttpServer() as Server;
   const messageOf = (response: request.Response) =>
@@ -19,12 +17,11 @@ describe('MarketDataController', () => {
   const upstreamError = () => new Error('TradingView chart error: timeout');
 
   beforeEach(async () => {
-    [profile, chart].forEach((mock) => mock.mockReset());
+    chart.mockReset();
     const moduleRef = await Test.createTestingModule({
       controllers: [MarketDataController],
       providers: [
         MarketDataApiMapper,
-        { provide: GetCompanyProfileUseCase, useValue: { execute: profile } },
         { provide: GetChartDataUseCase, useValue: { execute: chart } },
         { provide: APP_FILTER, useClass: DomainErrorFilter },
       ],
@@ -43,12 +40,6 @@ describe('MarketDataController', () => {
     await request(server())
       .get('/market-data/chart?symbol=AAPL&exchange=NASDAQ&interval=D')
       .expect(500);
-  });
-
-  it('returns 500 when the profile use case fails upstream', async () => {
-    profile.mockRejectedValue(upstreamError());
-
-    await request(server()).get('/market-data/profile?symbol=AAPL').expect(500);
   });
 
   it('returns 400 with the validation message for an invalid chart interval', async () => {
@@ -125,11 +116,11 @@ describe('MarketDataController', () => {
 
   it('returns 400 with the validation message for a malformed symbol', async () => {
     const response = await request(server())
-      .get('/market-data/profile?symbol=AA%20PL!')
+      .get('/market-data/chart?symbol=AA%20PL!&exchange=NASDAQ&interval=D')
       .expect(400);
 
     expect(messageOf(response)).toContain('Invalid symbol format');
-    expect(profile).not.toHaveBeenCalled();
+    expect(chart).not.toHaveBeenCalled();
   });
 
   it('passes default interval and bars to the chart use case', async () => {

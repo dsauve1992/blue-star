@@ -2,11 +2,7 @@ import { BadRequestException, Controller, Get, Query } from '@nestjs/common';
 import { Symbol } from '../../../shared/value-objects/symbol';
 import { GetChartDataUseCase } from '../use-cases/get-chart-data.use-case';
 import { MarketDataApiMapper } from './market-data-api.mapper';
-import {
-  GetCompanyProfileApiResponseDto,
-  GetChartDataApiResponseDto,
-} from './market-data-api.dto';
-import { GetCompanyProfileUseCase } from '../use-cases/get-company-profile.use-case';
+import { GetChartDataApiResponseDto } from './market-data-api.dto';
 import { ChartInterval } from '../domain/services/chart-data.service';
 
 const VALID_CHART_INTERVALS: ChartInterval[] = [
@@ -59,20 +55,9 @@ function parseBars(raw: string): number {
 @Controller('market-data')
 export class MarketDataController {
   constructor(
-    private readonly getCompanyProfileUseCase: GetCompanyProfileUseCase,
     private readonly getChartDataUseCase: GetChartDataUseCase,
     private readonly marketDataApiMapper: MarketDataApiMapper,
   ) {}
-
-  @Get('profile')
-  async getCompanyProfile(
-    @Query('symbol') symbol: string,
-  ): Promise<GetCompanyProfileApiResponseDto> {
-    const response = await this.getCompanyProfileUseCase.execute({
-      symbol: parseSymbol(symbol),
-    });
-    return { profile: response.profile };
-  }
 
   @Get('chart')
   async getChartData(
