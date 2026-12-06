@@ -6,6 +6,31 @@ import { promisify } from 'util';
 
 const execFileAsync = promisify(execFile);
 
+const CHILD_ENV_KEYS = new Set([
+  'path',
+  'home',
+  'lang',
+  'lc_all',
+  'tz',
+  'xdg_cache_home',
+  'http_proxy',
+  'https_proxy',
+  'no_proxy',
+  'ssl_cert_file',
+  'requests_ca_bundle',
+  'systemroot',
+]);
+
+function childEnv(): NodeJS.ProcessEnv {
+  const allowed = Object.keys(process.env).filter((key) =>
+    CHILD_ENV_KEYS.has(key.toLowerCase()),
+  );
+  return {
+    ...Object.fromEntries(allowed.map((key) => [key, process.env[key]])),
+    PYTHONUNBUFFERED: '1',
+  };
+}
+
 export interface PythonScriptRunOptions {
   timeoutMs: number;
   maxBufferBytes: number;
@@ -102,7 +127,7 @@ export class PythonScriptRunner {
           cwd: this.appDirPath,
           timeout: timeoutMs,
           maxBuffer: maxBufferBytes,
-          env: { ...process.env, PYTHONUNBUFFERED: '1' },
+          env: childEnv(),
         },
       );
     } catch (error: unknown) {
