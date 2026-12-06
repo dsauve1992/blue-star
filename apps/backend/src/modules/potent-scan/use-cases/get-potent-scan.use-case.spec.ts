@@ -6,12 +6,14 @@ import { PotentScan } from '../domain/entities/potent-scan';
 import { SessionDate } from '../domain/value-objects/session-date';
 import { NotFoundError } from '../domain/domain-errors';
 import { GetLatestMomentumLeaderSymbolsUseCase } from '../../stock-analysis/stock-analysis.module';
+import { GetIndustryGroupsForTickersUseCase } from '../../stock-classification/stock-classification.module';
 import { hit, nearMiss } from '../test/fixtures';
 
 describe('GetPotentScanUseCase', () => {
   let useCase: GetPotentScanUseCase;
   let repository: jest.Mocked<PotentScanRepository>;
   let leaders: { execute: jest.Mock };
+  let industryGroups: { execute: jest.Mock };
 
   const scan = PotentScan.of({
     sessionDate: SessionDate.of('2026-11-25'),
@@ -34,12 +36,19 @@ describe('GetPotentScanUseCase', () => {
         symbols: ['BBB', 'ZZZ'],
       }),
     };
+    industryGroups = {
+      execute: jest.fn().mockResolvedValue(new Map([['AAA', 'Software']])),
+    };
 
     const module = await Test.createTestingModule({
       providers: [
         GetPotentScanUseCase,
         { provide: POTENT_SCAN_REPOSITORY, useValue: repository },
         { provide: GetLatestMomentumLeaderSymbolsUseCase, useValue: leaders },
+        {
+          provide: GetIndustryGroupsForTickersUseCase,
+          useValue: industryGroups,
+        },
       ],
     }).compile();
 
@@ -59,8 +68,8 @@ describe('GetPotentScanUseCase', () => {
       scanDate: '2026-11-25',
       universeSize: 2400,
       hits: [
-        { ...hit('AAA'), isMomentumLeader: false },
-        { ...hit('BBB'), isMomentumLeader: true },
+        { ...hit('AAA'), isMomentumLeader: false, industryGroup: 'Software' },
+        { ...hit('BBB'), isMomentumLeader: true, industryGroup: null },
       ],
       nearMisses: [nearMiss('CCC')],
     });
@@ -80,6 +89,21 @@ describe('GetPotentScanUseCase', () => {
     const result = await useCase.execute({ sessionDate: 'latest' });
 
     expect(result.hits.map((h) => h.isMomentumLeader)).toEqual([false, false]);
+  });
+
+  it('should look up the industry groups once with the hit symbols', async () => {
+    await useCase.execute({ sessionDate: 'latest' });
+
+    expect(industryGroups.execute).toHaveBeenCalledTimes(1);
+    expect(industryGroups.execute).toHaveBeenCalledWith(['AAA', 'BBB']);
+  });
+
+  it('should give an unclassified ticker a null industry group', async () => {
+    industryGroups.execute.mockResolvedValue(new Map([['BBB', null]]));
+
+    const result = await useCase.execute({ sessionDate: 'latest' });
+
+    expect(result.hits.map((h) => h.industryGroup)).toEqual([null, null]);
   });
 
   it('should throw NotFoundError when the session has no scan', async () => {

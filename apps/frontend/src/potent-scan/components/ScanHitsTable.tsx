@@ -86,7 +86,7 @@ export function ScanHitsTable({
               Rel vol
             </th>
             <th className={`hidden sm:table-cell ${HEADER_CLASS} text-left`}>
-              Industry
+              Industry group
             </th>
             <th className={`hidden sm:table-cell ${HEADER_CLASS} text-left`}>
               Clusters
@@ -139,8 +139,9 @@ export function ScanHitsTable({
                 </td>
                 <td
                   className={`${HIDDEN_ON_PHONE_CELL} text-slate-700 dark:text-slate-300`}
+                  title={`TradingView industry: ${hit.industry}`}
                 >
-                  {hit.industry}
+                  {hit.industryGroup ?? "—"}
                 </td>
                 <td className={HIDDEN_ON_PHONE_CELL}>
                   <ClusterBadges clusters={clusters} />
@@ -152,7 +153,10 @@ export function ScanHitsTable({
                   colSpan={3}
                   className="px-2 pb-2 text-xs text-slate-500 dark:text-slate-400"
                 >
-                  <div>{hit.industry}</div>
+                  <div>{hit.industryGroup ?? "—"}</div>
+                  <div className="text-slate-400 dark:text-slate-500">
+                    TradingView industry: {hit.industry}
+                  </div>
                   <div>
                     RV {formatRelativeVolume(hit.relativeVolume)} · ADR{" "}
                     {formatPercent(hit.adrPct)} ·{" "}

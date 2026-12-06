@@ -8,6 +8,7 @@ import {
 } from '../domain/value-objects/potent-scan-stock';
 import { NotFoundError } from '../domain/domain-errors';
 import { GetLatestMomentumLeaderSymbolsUseCase } from '../../stock-analysis/stock-analysis.module';
+import { GetIndustryGroupsForTickersUseCase } from '../../stock-classification/stock-classification.module';
 
 export interface GetPotentScanRequestDto {
   sessionDate: SessionDate | 'latest';
@@ -15,6 +16,7 @@ export interface GetPotentScanRequestDto {
 
 export interface PotentScanHitDto extends PotentScanHit {
   isMomentumLeader: boolean;
+  industryGroup: string | null;
 }
 
 export interface GetPotentScanResponseDto {
@@ -30,6 +32,7 @@ export class GetPotentScanUseCase {
     @Inject(POTENT_SCAN_REPOSITORY)
     private readonly repository: PotentScanRepository,
     private readonly getLatestMomentumLeaderSymbols: GetLatestMomentumLeaderSymbolsUseCase,
+    private readonly getIndustryGroupsForTickers: GetIndustryGroupsForTickersUseCase,
   ) {}
 
   async execute(
@@ -51,12 +54,17 @@ export class GetPotentScanUseCase {
     const leaders = await this.getLatestMomentumLeaderSymbols.execute();
     const leaderSymbols = new Set(leaders?.symbols ?? []);
 
+    const industryGroups = await this.getIndustryGroupsForTickers.execute(
+      scan.hits.map((hit) => hit.symbol),
+    );
+
     return {
       scanDate: scan.sessionDate.value,
       universeSize: scan.universeSize,
       hits: scan.hits.map((hit) => ({
         ...hit,
         isMomentumLeader: leaderSymbols.has(hit.symbol),
+        industryGroup: industryGroups.get(hit.symbol) ?? null,
       })),
       nearMisses: scan.nearMisses,
     };
