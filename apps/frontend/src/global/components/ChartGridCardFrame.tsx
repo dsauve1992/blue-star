@@ -29,7 +29,10 @@ export function ChartGridCardFrame({
           : "border-slate-700/50 hover:border-blue-500/50"
       }`}
     >
-      <div className="flex items-center gap-2 px-3 py-1.5 border-b border-slate-700/50 text-xs">
+      <div
+        onClick={() => onOpen(tickerId)}
+        className="flex items-center gap-2 px-3 py-1.5 border-b border-slate-700/50 text-xs cursor-pointer"
+      >
         {header}
       </div>
       <div className="relative flex-1 min-h-0">
