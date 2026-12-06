@@ -91,6 +91,12 @@ describe('AnthropicClusterProposer', () => {
       'A shared business or industry alone is not a cluster',
     );
     expect(params.system).toContain('A ticker may belong to two clusters');
+    expect(params.system).toContain(
+      'Company-specific news that happens at the same time is not a shared catalyst',
+    );
+    expect(params.system).toContain(
+      'A tracked cluster is a theme that outlives the catalyst that revealed it',
+    );
     expect(JSON.parse(params.messages[0].content as string)).toEqual({
       sessionDate: '2026-11-25',
       hits: [

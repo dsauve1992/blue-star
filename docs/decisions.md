@@ -17,6 +17,11 @@ Standing decisions that apply to every agent and every session. Check a proposal
 - **A chart floor in a detail pane is set from the measured legend share in that pane, not copied from a sibling pane.** Measure the legend against the price pane at the floor on a phone viewport, and raise the floor only if the legend crowds the candles.
   Why: the Potent and Industry detail panes differ in RS pane, MA count and container height (50vh vs 55vh asides), so the same `min-h-[280px]` leaves 31% legend share in one and over 100% in the other. Measured in #612 and #629.
 
+## Potent-scan clustering
+
+- **A new potent cluster needs one shared catalyst; an addition to a tracked cluster needs only theme fit.** Simultaneous company-specific news (each member's own earnings beat in the same reporting window) is not a shared catalyst unless one common driver explains it. A hit whose business belongs to a tracked theme and that moved on positive news consistent with it joins that cluster, even on its own earnings.
+  Why: a theme outlives the event that revealed it. On 2026-12-04 the proposer grouped DOCU, PD, S and TTAN as a "beat-and-raise wave" and kept S out of the tracked Cybersecurity cluster.
+
 ## How to add an entry
 
 When a ticket or PR is rejected, or the user corrects an agent, add the generalised rule here with a one-line _Why_ and the ticket or PR number. Do not log the individual ticket.
