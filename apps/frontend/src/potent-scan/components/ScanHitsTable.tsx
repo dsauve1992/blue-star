@@ -153,8 +153,9 @@ export function ScanHitsTable({
                   colSpan={3}
                   className="px-2 pb-2 text-xs text-slate-500 dark:text-slate-400"
                 >
-                  <div title={`TradingView industry: ${hit.industry}`}>
-                    {hit.industryGroup ?? "—"}
+                  <div>{hit.industryGroup ?? "—"}</div>
+                  <div className="text-slate-400 dark:text-slate-500">
+                    TradingView industry: {hit.industry}
                   </div>
                   <div>
                     RV {formatRelativeVolume(hit.relativeVolume)} · ADR{" "}
