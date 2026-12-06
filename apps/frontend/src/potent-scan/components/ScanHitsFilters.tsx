@@ -5,11 +5,12 @@ export type ClusterFilter = "all" | "in" | "out";
 
 export interface ScanHitsFilterValues {
   tier: TierFilter;
-  industry: string;
+  industryGroup: string;
   cluster: ClusterFilter;
 }
 
-export const ALL_INDUSTRIES = "all";
+export const ALL_INDUSTRY_GROUPS = "all";
+export const UNCLASSIFIED_INDUSTRY_GROUP = "__unclassified__";
 
 const TIER_OPTIONS: { value: TierFilter; label: string }[] = [
   { value: "all", label: "All tiers" },
@@ -32,13 +33,15 @@ const LABEL_CLASS =
 
 interface ScanHitsFiltersProps {
   values: ScanHitsFilterValues;
-  industries: string[];
+  industryGroups: string[];
+  hasUnclassified: boolean;
   onChange: (values: ScanHitsFilterValues) => void;
 }
 
 export function ScanHitsFilters({
   values,
-  industries,
+  industryGroups,
+  hasUnclassified,
   onChange,
 }: ScanHitsFiltersProps) {
   return (
@@ -60,18 +63,23 @@ export function ScanHitsFilters({
         </select>
       </label>
       <label className={LABEL_CLASS}>
-        Industry
+        Industry group
         <select
-          value={values.industry}
-          onChange={(e) => onChange({ ...values, industry: e.target.value })}
+          value={values.industryGroup}
+          onChange={(e) =>
+            onChange({ ...values, industryGroup: e.target.value })
+          }
           className={SELECT_CLASS}
         >
-          <option value={ALL_INDUSTRIES}>All industries</option>
-          {industries.map((industry) => (
-            <option key={industry} value={industry}>
-              {industry}
+          <option value={ALL_INDUSTRY_GROUPS}>All groups</option>
+          {industryGroups.map((industryGroup) => (
+            <option key={industryGroup} value={industryGroup}>
+              {industryGroup}
             </option>
           ))}
+          {hasUnclassified && (
+            <option value={UNCLASSIFIED_INDUSTRY_GROUP}>Unclassified</option>
+          )}
         </select>
       </label>
       <label className={LABEL_CLASS}>

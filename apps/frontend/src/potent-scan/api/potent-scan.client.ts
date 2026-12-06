@@ -12,6 +12,7 @@ export interface PotentScanHit {
   marketCap: number | null;
   sector: string;
   industry: string;
+  industryGroup: string | null;
   tier: Tier | null;
   isMomentumLeader: boolean;
 }
