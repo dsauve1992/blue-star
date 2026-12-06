@@ -43,7 +43,7 @@ export class SpySessionCalendar implements SessionCalendar {
       throw new StateError('SPY returned no daily bar to date the session');
     }
 
-    return SessionDate.of(getMarketDateKey(lastBar.date));
+    return SessionDate.of(lastBar.date.toISOString().slice(0, 10));
   }
 }
 

@@ -2,7 +2,6 @@ import { Injectable } from '@nestjs/common';
 import { GetHistoricalDataUseCase } from '../../../market-data/market-data.module';
 import { Symbol } from '../../../../shared/value-objects/symbol';
 import { DateRange } from '../../../../shared/value-objects/date-range';
-import { getMarketDateKey } from '../../../../shared/utils/market-clock';
 import {
   DailyBar,
   DailyBarProvider,
@@ -27,7 +26,7 @@ export class MarketDataDailyBarProvider implements DailyBarProvider {
     });
     const barsByDate = new Map<string, DailyBar>();
     for (const point of historicalData.pricePoints) {
-      const date = getMarketDateKey(point.date);
+      const date = point.date.toISOString().slice(0, 10);
       barsByDate.set(date, {
         date: SessionDate.of(date),
         high: point.high,
