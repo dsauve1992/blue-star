@@ -406,4 +406,144 @@ describe('CachedMarketDataService', () => {
       expect(marketDataService.getHistoricalData).toHaveBeenCalledTimes(1);
     });
   });
+
+  describe('in-progress daily bar', () => {
+    const symbol = Symbol.of('SPY');
+    const bars = ['2026-11-27', '2026-11-30', '2026-12-01'];
+
+    function fetchDaily(
+      requestTime: string,
+      fetchedBars: string[],
+    ): Promise<HistoricalData> {
+      jest.setSystemTime(new Date(requestTime));
+      const dateRange = DateRange.of(
+        new Date('2026-11-02T00:00:00.000Z'),
+        new Date(requestTime),
+      );
+      cacheRepository.findBySymbolAndDateRange.mockResolvedValue([]);
+      marketDataService.getHistoricalData.mockResolvedValue(
+        historicalData(
+          symbol,
+          dateRange,
+          fetchedBars.map((bar, index) =>
+            point(`${bar}T14:30:00.000Z`, 100 + index),
+          ),
+        ),
+      );
+      return service.getHistoricalData(symbol, dateRange, '1d');
+    }
+
+    function savedDates(): string[] {
+      return cacheRepository.savePricePoints.mock.calls[0][1].map((saved) =>
+        saved.date.toISOString().slice(0, 10),
+      );
+    }
+
+    it('should not persist the bar of a session still in progress and still return it', async () => {
+      const result = await fetchDaily('2026-12-01T15:00:00.000Z', bars);
+
+      expect(savedDates()).toEqual(['2026-11-27', '2026-11-30']);
+      expect(result.pricePoints.at(-1)?.date).toEqual(
+        new Date('2026-12-01T14:30:00.000Z'),
+      );
+    });
+
+    it('should persist the session bar once the close has passed', async () => {
+      await fetchDaily('2026-12-01T22:00:00.000Z', bars);
+
+      expect(savedDates()).toEqual(bars);
+    });
+
+    it('should persist Friday bar on the weekend', async () => {
+      await fetchDaily('2026-12-05T15:00:00.000Z', ['2026-12-04']);
+
+      expect(savedDates()).toEqual(['2026-12-04']);
+    });
+
+    it('should not save when only the in-progress bar is returned', async () => {
+      await fetchDaily('2026-12-01T15:00:00.000Z', ['2026-12-01']);
+
+      expect(cacheRepository.savePricePoints).not.toHaveBeenCalled();
+    });
+
+    it.each(['1wk', '1mo'] as const)(
+      'should persist an in-progress %s bar unfiltered',
+      async (interval) => {
+        jest.setSystemTime(new Date('2026-12-01T15:00:00.000Z'));
+        const dateRange = DateRange.of(
+          new Date('2026-06-01T00:00:00.000Z'),
+          new Date('2026-12-01T15:00:00.000Z'),
+        );
+        const fetched = [point('2026-12-01T00:00:00.000Z', 100)];
+        cacheRepository.findBySymbolAndDateRange.mockResolvedValue([]);
+        marketDataService.getHistoricalData.mockResolvedValue(
+          historicalData(symbol, dateRange, fetched),
+        );
+
+        await service.getHistoricalData(symbol, dateRange, interval);
+
+        expect(cacheRepository.savePricePoints).toHaveBeenCalledWith(
+          symbol,
+          fetched,
+          interval,
+        );
+      },
+    );
+
+    it('should refetch the final close in the evening after a mid-session read', async () => {
+      const stored = new Map<string, PricePoint>();
+      const dateKey = (pricePoint: PricePoint): string =>
+        pricePoint.date.toISOString().slice(0, 10);
+      [
+        point('2026-11-02T00:00:00.000Z', 99),
+        point('2026-11-26T14:30:00.000Z', 99),
+        point('2026-11-27T14:30:00.000Z', 100),
+      ].forEach((seed) => stored.set(dateKey(seed), seed));
+      cacheRepository.findBySymbolAndDateRange.mockImplementation(
+        (_symbol, start, end) =>
+          Promise.resolve(
+            [...stored.values()].filter(
+              (candidate) => candidate.date >= start && candidate.date <= end,
+            ),
+          ),
+      );
+      cacheRepository.savePricePoints.mockImplementation(
+        (_symbol, pricePoints) => {
+          pricePoints.forEach((saved) => stored.set(dateKey(saved), saved));
+          return Promise.resolve();
+        },
+      );
+      const rangeEndingAt = (end: string): DateRange =>
+        DateRange.of(new Date('2026-11-02T00:00:00.000Z'), new Date(end));
+
+      jest.setSystemTime(new Date('2026-12-01T15:00:00.000Z'));
+      marketDataService.getHistoricalData.mockResolvedValueOnce(
+        historicalData(symbol, rangeEndingAt('2026-12-01T15:00:00.000Z'), [
+          point('2026-11-27T14:30:00.000Z', 100),
+          point('2026-11-30T14:30:00.000Z', 101),
+          point('2026-12-01T14:30:00.000Z', 150),
+        ]),
+      );
+      await service.getHistoricalData(
+        symbol,
+        rangeEndingAt('2026-12-01T15:00:00.000Z'),
+        '1d',
+      );
+
+      jest.setSystemTime(new Date('2026-12-02T01:00:00.000Z'));
+      marketDataService.getHistoricalData.mockResolvedValueOnce(
+        historicalData(symbol, rangeEndingAt('2026-12-02T01:00:00.000Z'), [
+          point('2026-12-01T14:30:00.000Z', 103),
+        ]),
+      );
+      const evening = await service.getHistoricalData(
+        symbol,
+        rangeEndingAt('2026-12-02T01:00:00.000Z'),
+        '1d',
+      );
+
+      expect(marketDataService.getHistoricalData).toHaveBeenCalledTimes(2);
+      expect(evening.pricePoints.at(-1)?.close).toBe(103);
+    });
+  });
 });
