@@ -75,10 +75,14 @@ export class CachedMarketDataService implements MarketDataService {
         );
         fetchedPricePoints = historicalData.pricePoints;
 
-        if (fetchedPricePoints.length > 0) {
+        const pricePointsToCache = this.closedSessionsOnly(
+          fetchedPricePoints,
+          interval,
+        );
+        if (pricePointsToCache.length > 0) {
           await this.cacheRepository.savePricePoints(
             symbol,
-            fetchedPricePoints,
+            pricePointsToCache,
             interval,
           );
         }
@@ -117,6 +121,19 @@ export class CachedMarketDataService implements MarketDataService {
       dateRange,
       pricePoints: uniquePricePoints,
     };
+  }
+
+  private closedSessionsOnly(
+    pricePoints: PricePoint[],
+    interval: '1d' | '1wk' | '1mo',
+  ): PricePoint[] {
+    if (interval !== '1d') {
+      return pricePoints;
+    }
+    const lastClosedDate = lastClosedSessionDate(new Date());
+    return pricePoints.filter(
+      (point) => point.date.toISOString().slice(0, 10) <= lastClosedDate,
+    );
   }
 
   private isCacheComplete(
