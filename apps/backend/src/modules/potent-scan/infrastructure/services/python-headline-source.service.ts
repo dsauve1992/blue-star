@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { HeadlineSource } from '../../domain/services/hit-researcher.service';
 import { HitHeadlines } from '../../domain/value-objects/hit-research';
 import {
+  PythonProtocolError,
   PythonScriptError,
   PythonScriptRunner,
 } from '../../../../shared/services/python-script-runner';
@@ -14,6 +15,7 @@ interface PythonHeadline {
 }
 
 interface PythonResponse {
+  error?: string | null;
   headlines: Record<string, { items: PythonHeadline[]; error: string | null }>;
 }
 
@@ -26,36 +28,14 @@ export class PythonHeadlineSource implements HeadlineSource {
   );
 
   async fetch(symbols: string[]): Promise<HitHeadlines[]> {
-    let stdout: string;
-    try {
-      ({ stdout } = await this.runner.run(['--tickers', symbols.join(',')], {
-        timeoutMs: 300000,
-        maxBufferBytes: 10 * 1024 * 1024,
-      }));
-    } catch (error: unknown) {
-      if (!(error instanceof PythonScriptError)) throw error;
-      throw new Error(
-        `Headline fetch failed${error.timedOut ? ' (timed out)' : ''}. Exit code: ${error.exitCode ?? 'unknown'}. Stderr: ${error.stderr.substring(0, 500) || '(empty)'}`,
-      );
-    }
-
-    const jsonLine = stdout
-      .trim()
-      .split('\n')
-      .find((line) => line.trim().startsWith('{'));
-    if (!jsonLine) {
-      throw new Error(
-        `Headline fetch returned no JSON. Output: ${stdout.substring(0, 200)}`,
-      );
-    }
-
     let result: PythonResponse;
     try {
-      result = JSON.parse(jsonLine) as PythonResponse;
-    } catch {
-      throw new Error(
-        `Headline fetch returned invalid JSON. Output: ${stdout.substring(0, 200)}`,
+      result = await this.runner.runJsonLine<PythonResponse>(
+        ['--tickers', symbols.join(',')],
+        { timeoutMs: 300000, maxBufferBytes: 10 * 1024 * 1024 },
       );
+    } catch (error: unknown) {
+      throw toHeadlineError(error);
     }
     const headlines = symbols.map((symbol) => {
       const entry = result.headlines[symbol];
@@ -81,5 +61,27 @@ export class PythonHeadlineSource implements HeadlineSource {
       );
     }
     return headlines;
+  }
+}
+
+function toHeadlineError(error: unknown): unknown {
+  if (error instanceof PythonScriptError) {
+    return new Error(
+      `Headline fetch failed${error.timedOut ? ' (timed out)' : ''}. Exit code: ${error.exitCode ?? 'unknown'}. Stderr: ${error.stderr.substring(0, 500) || '(empty)'}`,
+    );
+  }
+  if (!(error instanceof PythonProtocolError)) return error;
+
+  switch (error.kind) {
+    case 'no-json-line':
+      return new Error(
+        `Headline fetch returned no JSON. Output: ${error.stdout.substring(0, 200)}`,
+      );
+    case 'unparseable':
+      return new Error(
+        `Headline fetch returned invalid JSON. Output: ${error.stdout.substring(0, 200)}`,
+      );
+    case 'script-error':
+      return new Error(`Headline fetch failed: ${error.scriptError}`);
   }
 }

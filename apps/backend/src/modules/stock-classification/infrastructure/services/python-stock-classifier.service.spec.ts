@@ -1,4 +1,5 @@
 import {
+  PythonProtocolError,
   PythonScriptError,
   PythonScriptRunner,
 } from '../../../../shared/services/python-script-runner';
@@ -19,23 +20,23 @@ const RESPONSE = {
 };
 
 describe('PythonStockClassifierService', () => {
-  let run: jest.Mock;
+  let runJsonLine: jest.Mock;
   let service: PythonStockClassifierService;
 
   beforeEach(() => {
-    run = jest.fn();
+    runJsonLine = jest.fn();
     (PythonScriptRunner as unknown as jest.Mock).mockImplementation(() => ({
-      run,
+      runJsonLine,
     }));
     service = new PythonStockClassifierService();
   });
 
   it('passes the normalised ticker as a single argv entry', async () => {
-    run.mockResolvedValue({ stdout: JSON.stringify(RESPONSE), stderr: '' });
+    runJsonLine.mockResolvedValue(RESPONSE);
 
     const result = await service.classify(' aapl ');
 
-    expect(run).toHaveBeenCalledWith(['AAPL'], {
+    expect(runJsonLine).toHaveBeenCalledWith(['AAPL'], {
       timeoutMs: 30000,
       maxBufferBytes: 1024 * 1024,
     });
@@ -46,15 +47,15 @@ describe('PythonStockClassifierService', () => {
     await expect(service.classify('AAPL; id')).rejects.toThrow(
       'Invalid ticker for classifier',
     );
-    expect(run).not.toHaveBeenCalled();
+    expect(runJsonLine).not.toHaveBeenCalled();
   });
 
   it('passes a leading-digit ticker as a single argv entry', async () => {
-    run.mockResolvedValue({ stdout: JSON.stringify(RESPONSE), stderr: '' });
+    runJsonLine.mockResolvedValue(RESPONSE);
 
     await service.classify('0700.HK');
 
-    expect(run).toHaveBeenCalledWith(['0700.HK'], expect.any(Object));
+    expect(runJsonLine).toHaveBeenCalledWith(['0700.HK'], expect.any(Object));
   });
 
   it.each(['-ABC', 'ABCDEFGHIJKLMNOPQ'])(
@@ -63,23 +64,40 @@ describe('PythonStockClassifierService', () => {
       await expect(service.classify(ticker)).rejects.toThrow(
         'Invalid ticker for classifier',
       );
-      expect(run).not.toHaveBeenCalled();
+      expect(runJsonLine).not.toHaveBeenCalled();
     },
   );
 
   it('wraps a script failure', async () => {
-    run.mockRejectedValue(new PythonScriptError('exit 1', 1, false, '', 'err'));
+    runJsonLine.mockRejectedValue(
+      new PythonScriptError('exit 1', 1, false, '', 'err'),
+    );
 
     await expect(service.classify('AAPL')).rejects.toThrow(
       'Python classifier failed for AAPL: exit 1',
     );
   });
 
-  it('rejects invalid JSON output', async () => {
-    run.mockResolvedValue({ stdout: 'nope', stderr: '' });
-
-    await expect(service.classify('AAPL')).rejects.toThrow(
+  it.each([
+    [
+      'no-json-line',
+      undefined,
       'Classifier returned invalid JSON for AAPL: nope',
-    );
-  });
+    ],
+    [
+      'unparseable',
+      undefined,
+      'Classifier returned invalid JSON for AAPL: nope',
+    ],
+    ['script-error', 'boom', 'Python classifier failed for AAPL: boom'],
+  ] as const)(
+    'maps a %s protocol error',
+    async (kind, scriptError, message) => {
+      runJsonLine.mockRejectedValue(
+        new PythonProtocolError(kind, 'nope', 0, '', scriptError),
+      );
+
+      await expect(service.classify('AAPL')).rejects.toThrow(message);
+    },
+  );
 });
