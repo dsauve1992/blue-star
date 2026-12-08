@@ -1,0 +1,183 @@
+{
+  "leaderCards": 102,
+  "leaderHover": {
+    "border": "rgb(100, 108, 255)",
+    "borderBottom": "rgb(100, 108, 255)",
+    "outline": "none 3px rgb(15, 23, 42)",
+    "focusVisible": false,
+    "boxShadow": "none"
+  },
+  "clustersHover": {
+    "border": "rgb(100, 108, 255)",
+    "borderBottom": "rgb(100, 108, 255)",
+    "outline": "none 3px rgb(15, 23, 42)",
+    "focusVisible": false,
+    "boxShadow": "none"
+  },
+  "clustersAfterClick": {
+    "border": "rgb(37, 99, 235)",
+    "borderBottom": "rgb(37, 99, 235)",
+    "outline": "auto 4px rgb(0, 95, 204)",
+    "focusVisible": false,
+    "boxShadow": "none"
+  },
+  "scanTabKeyboard": {
+    "border": "rgb(37, 99, 235)",
+    "borderBottom": "rgb(37, 99, 235)",
+    "outline": "auto 4px rgb(0, 95, 204)",
+    "focusVisible": true,
+    "boxShadow": "none"
+  },
+  "sector:Show Comparison:hover": {
+    "border": "rgb(100, 108, 255)",
+    "borderBottom": "rgb(100, 108, 255)",
+    "outline": "none 3px rgb(15, 23, 42)",
+    "focusVisible": false,
+    "boxShadow": "none"
+  },
+  "sector:Refresh:hover": {
+    "border": "rgb(100, 108, 255)",
+    "borderBottom": "rgb(100, 108, 255)",
+    "outline": "none 3px rgb(15, 23, 42)",
+    "focusVisible": false,
+    "boxShadow": "none"
+  },
+  "sector:Refresh:keyboard": {
+    "border": "rgb(100, 108, 255)",
+    "borderBottom": "rgb(100, 108, 255)",
+    "outline": "solid 2px rgba(0, 0, 0, 0)",
+    "focusVisible": true,
+    "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 2px, rgba(59, 130, 246, 0.5) 0px 0px 0px 4px, rgba(0, 0, 0, 0) 0px 0px 0px 0px"
+  },
+  "leaderKeyboard": {
+    "border": "rgba(0, 0, 0, 0)",
+    "borderBottom": "rgba(0, 0, 0, 0)",
+    "outline": "solid 2px rgba(0, 0, 0, 0)",
+    "focusVisible": true,
+    "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 0px inset, rgb(96, 165, 250) 0px 0px 0px 2px inset, rgba(0, 0, 0, 0) 0px 0px 0px 0px"
+  },
+  "scan:dashboard": {
+    "hovered": 3,
+    "violet": [
+      "Switch to dark mode",
+      "Log out"
+    ]
+  },
+  "scan:leaders": {
+    "hovered": 60,
+    "violet": [
+      "Switch to dark mode",
+      "Log out",
+      "Open FOSL chart",
+      "Open FUN chart",
+      "Open VFC chart",
+      "Open FIGS chart",
+      "Open SN chart",
+      "Open APP chart",
+      "Open GTN chart",
+      "Open EVC chart",
+      "Open LFTO chart",
+      "Open ANF chart",
+      "Open ASO chart",
+      "Open CMCO chart",
+      "Open GPGI chart",
+      "Open HAWK chart",
+      "Open SG chart",
+      "Open CBRL chart",
+      "Open LIND chart",
+      "Open TREE chart",
+      "Open TGLS chart",
+      "Open GEVO chart",
+      "Open ONT chart",
+      "Open LAES chart",
+      "Open ARRY chart",
+      "Open MRNA chart",
+      "Open SLGL chart",
+      "Open INO chart",
+      "Open XERS chart",
+      "Open XNCR chart",
+      "Open TRAX chart",
+      "Open SLS chart",
+      "Open REPL chart",
+      "Open SMMT chart",
+      "Open KYMR chart",
+      "Open CBIO chart",
+      "Open ETON chart",
+      "Open IRWD chart",
+      "Open INSM chart",
+      "Open VSTM chart",
+      "Open CGON chart",
+      "Open OABI chart"
+    ]
+  },
+  "scan:watchlists": {
+    "hovered": 6,
+    "violet": [
+      "Switch to dark mode",
+      "Log out",
+      "Scroll watchlists left",
+      "Scroll watchlists right"
+    ]
+  },
+  "scan:sector": {
+    "hovered": 5,
+    "violet": [
+      "Switch to dark mode",
+      "Log out",
+      "Show Comparison",
+      "Refresh"
+    ]
+  },
+  "scan:industry": {
+    "hovered": 4,
+    "violet": [
+      "Switch to dark mode",
+      "Log out",
+      "No industry groups available"
+    ]
+  },
+  "scan:potent-scan": {
+    "hovered": 8,
+    "violet": [
+      "Switch to dark mode",
+      "Log out",
+      "Scan",
+      "Clusters"
+    ]
+  },
+  "scan:settings": {
+    "hovered": 4,
+    "violet": [
+      "Switch to dark mode",
+      "Log out",
+      "Switch to dark"
+    ]
+  },
+  "scan:potent-clusters": {
+    "hovered": 9,
+    "violet": [
+      "Switch to dark mode",
+      "Log out",
+      "Scan",
+      "Clusters",
+      "Tracking",
+      "Closed",
+      "Table",
+      "Cards"
+    ]
+  },
+  "mobileClustersAfterTap": {
+    "border": "rgb(100, 108, 255)",
+    "borderBottom": "rgb(100, 108, 255)",
+    "outline": "auto 4px rgb(0, 95, 204)",
+    "focusVisible": false,
+    "boxShadow": "none"
+  },
+  "mobileLeaderAfterTap": {
+    "border": "rgb(100, 108, 255)",
+    "borderBottom": "rgb(100, 108, 255)",
+    "outline": "auto 4px rgb(0, 95, 204)",
+    "focusVisible": false,
+    "boxShadow": "none"
+  }
+}

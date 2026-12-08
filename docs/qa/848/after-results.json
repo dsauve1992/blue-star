@@ -1,0 +1,105 @@
+{
+  "leaderCards": 102,
+  "leaderHover": {
+    "border": "rgba(0, 0, 0, 0)",
+    "borderBottom": "rgba(0, 0, 0, 0)",
+    "outline": "none 3px rgb(15, 23, 42)",
+    "focusVisible": false,
+    "boxShadow": "none"
+  },
+  "clustersHover": {
+    "border": "rgba(0, 0, 0, 0)",
+    "borderBottom": "rgba(0, 0, 0, 0)",
+    "outline": "none 3px rgb(15, 23, 42)",
+    "focusVisible": false,
+    "boxShadow": "none"
+  },
+  "clustersAfterClick": {
+    "border": "rgb(37, 99, 235)",
+    "borderBottom": "rgb(37, 99, 235)",
+    "outline": "none 3px rgb(29, 78, 216)",
+    "focusVisible": false,
+    "boxShadow": "none"
+  },
+  "scanTabKeyboard": {
+    "border": "rgb(37, 99, 235)",
+    "borderBottom": "rgb(37, 99, 235)",
+    "outline": "auto 4px rgb(0, 95, 204)",
+    "focusVisible": true,
+    "boxShadow": "none"
+  },
+  "sector:Show Comparison:hover": {
+    "border": "rgb(226, 232, 240)",
+    "borderBottom": "rgb(226, 232, 240)",
+    "outline": "none 3px rgb(15, 23, 42)",
+    "focusVisible": false,
+    "boxShadow": "none"
+  },
+  "sector:Refresh:hover": {
+    "border": "rgb(226, 232, 240)",
+    "borderBottom": "rgb(226, 232, 240)",
+    "outline": "none 3px rgb(15, 23, 42)",
+    "focusVisible": false,
+    "boxShadow": "none"
+  },
+  "sector:Refresh:keyboard": {
+    "border": "rgb(226, 232, 240)",
+    "borderBottom": "rgb(226, 232, 240)",
+    "outline": "solid 2px rgba(0, 0, 0, 0)",
+    "focusVisible": true,
+    "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 2px, rgba(59, 130, 246, 0.5) 0px 0px 0px 4px, rgba(0, 0, 0, 0) 0px 0px 0px 0px"
+  },
+  "leaderKeyboard": {
+    "border": "rgba(0, 0, 0, 0)",
+    "borderBottom": "rgba(0, 0, 0, 0)",
+    "outline": "solid 2px rgba(0, 0, 0, 0)",
+    "focusVisible": true,
+    "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 0px inset, rgb(96, 165, 250) 0px 0px 0px 2px inset, rgba(0, 0, 0, 0) 0px 0px 0px 0px"
+  },
+  "scan:dashboard": {
+    "hovered": 3,
+    "violet": []
+  },
+  "scan:leaders": {
+    "hovered": 60,
+    "violet": []
+  },
+  "scan:watchlists": {
+    "hovered": 6,
+    "violet": []
+  },
+  "scan:sector": {
+    "hovered": 5,
+    "violet": []
+  },
+  "scan:industry": {
+    "hovered": 4,
+    "violet": []
+  },
+  "scan:potent-scan": {
+    "hovered": 8,
+    "violet": []
+  },
+  "scan:settings": {
+    "hovered": 4,
+    "violet": []
+  },
+  "scan:potent-clusters": {
+    "hovered": 9,
+    "violet": []
+  },
+  "mobileClustersAfterTap": {
+    "border": "rgb(37, 99, 235)",
+    "borderBottom": "rgb(37, 99, 235)",
+    "outline": "none 3px rgb(29, 78, 216)",
+    "focusVisible": false,
+    "boxShadow": "none"
+  },
+  "mobileLeaderAfterTap": {
+    "border": "rgba(0, 0, 0, 0)",
+    "borderBottom": "rgba(0, 0, 0, 0)",
+    "outline": "none 3px rgb(15, 23, 42)",
+    "focusVisible": false,
+    "boxShadow": "none"
+  }
+}
