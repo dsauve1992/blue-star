@@ -11,7 +11,6 @@ import {
 } from "../hooks/use-watchlists";
 import { useWatchlistSelection } from "../hooks/use-watchlist-selection";
 import { useTickerKeyboardNavigation } from "../hooks/use-ticker-keyboard-navigation";
-import { useFinancialReport } from "src/fundamental/hooks/use-financial-report";
 import { getDefaultMovingAverages } from "src/market-data/utils/chart-utils";
 import type { ChartInterval } from "src/market-data/api/chart-data.client";
 import { PageContainer } from "src/global/design-system/page-container";
@@ -100,12 +99,6 @@ export default function Watchlist() {
   const [includeExtendedHours, setIncludeExtendedHours] = useState(true);
 
   const symbolToFetch = selectedTicker ? extractSymbol(selectedTicker) : null;
-  const {
-    data: financialData,
-    isLoading: financialLoading,
-    error: financialError,
-    refetch: refetchFinancials,
-  } = useFinancialReport(symbolToFetch);
 
   const movingAverages = useMemo(
     () => getDefaultMovingAverages(interval),
@@ -417,10 +410,6 @@ export default function Watchlist() {
               watchlistsError={error}
               chartProps={chartProps}
               movingAverages={movingAverages}
-              financialData={financialData}
-              financialLoading={financialLoading}
-              financialError={financialError}
-              onFinancialRetry={() => refetchFinancials()}
               interval={interval}
               onIntervalChange={setInterval}
               includeExtendedHours={includeExtendedHours}

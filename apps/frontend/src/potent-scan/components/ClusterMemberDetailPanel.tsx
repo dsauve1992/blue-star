@@ -1,8 +1,6 @@
-import { useMemo, useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { useMemo } from "react";
 import { cn, LoadingSpinner } from "src/global/design-system";
-import { FinancialReportChartFooter } from "src/fundamental/components/FinancialReportChartFooter";
-import { useFinancialReport } from "src/fundamental/hooks/use-financial-report";
+import { CollapsibleFinancials } from "src/fundamental/components/CollapsibleFinancials";
 import { ChartLoadError } from "src/global/components/ChartLoadError";
 import { TechnicalChart } from "src/market-data/components/TechnicalChart";
 import { useChartData } from "src/market-data/hooks/use-chart-data";
@@ -39,8 +37,6 @@ export function ClusterMemberDetailPanel({
     () => (candles ? joinMarkers(candles, member) : []),
     [candles, member],
   );
-  const financials = useFinancialReport(member.ticker);
-  const [showFinancials, setShowFinancials] = useState(true);
   const isRemoved = member.removedAt !== null;
   const latestTier = member.tiers.at(-1)?.tier;
 
@@ -107,28 +103,7 @@ export function ClusterMemberDetailPanel({
         </div>
 
         <div className="shrink-0">
-          <button
-            type="button"
-            onClick={() => setShowFinancials(!showFinancials)}
-            aria-expanded={showFinancials}
-            className="flex w-full items-center justify-center gap-1.5 py-1 text-xs text-slate-600 transition-colors hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200"
-          >
-            {showFinancials ? "Hide" : "Show"} Financials
-            <ChevronDown
-              className={cn(
-                "h-3.5 w-3.5 transition-transform",
-                showFinancials && "rotate-180",
-              )}
-            />
-          </button>
-          {showFinancials && (
-            <FinancialReportChartFooter
-              report={financials.data?.report ?? null}
-              isLoading={financials.isLoading}
-              error={financials.error}
-              onRetry={() => financials.refetch()}
-            />
-          )}
+          <CollapsibleFinancials symbol={member.ticker} />
         </div>
 
         <div className="shrink-0 space-y-3">

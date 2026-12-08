@@ -1,9 +1,8 @@
 import { useMemo, useState } from "react";
 import type { Time } from "lightweight-charts";
-import { ChevronDown, RefreshCw } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { Button, LoadingSpinner } from "src/global/design-system";
 import { useRsBenchmarkChart } from "src/market-data/hooks/use-rs-benchmark-chart";
-import { useFinancialReport } from "src/fundamental/hooks/use-financial-report";
 import { useStockClassification } from "src/stock-classification/hooks/use-stock-classification";
 import { useIndustryGroupSymbol } from "src/sector-rotation/hooks/use-industry-group-symbol";
 import { useIndustryGroupQuadrantHistory } from "src/sector-rotation/hooks/use-industry-group-quadrant-history";
@@ -16,7 +15,7 @@ import {
   type ChartInterval,
 } from "src/market-data/api/chart-data.client";
 import { TechnicalChart } from "src/market-data/components/TechnicalChart";
-import { FinancialReportChartFooter } from "src/fundamental/components/FinancialReportChartFooter";
+import { CollapsibleFinancials } from "src/fundamental/components/CollapsibleFinancials";
 import { AddToWatchlistButton } from "src/watchlist/components/AddToWatchlistButton";
 
 interface IndustryGroupMemberDetailProps {
@@ -35,7 +34,6 @@ export function IndustryGroupMemberDetail({
   const tickerFullName = `${exchange}:${symbol}`;
   const [interval, setInterval] = useState<ChartInterval>("D");
   const [includeExtendedHours, setIncludeExtendedHours] = useState(true);
-  const [showFinancialFooter, setShowFinancialFooter] = useState(true);
   const [showQuadrantBackground, setShowQuadrantBackground] = useState(true);
 
   const movingAverages = useMemo(
@@ -63,13 +61,6 @@ export function IndustryGroupMemberDetail({
     interval,
     includeExtendedHours,
   });
-
-  const {
-    data: financialData,
-    isLoading: financialLoading,
-    error: financialError,
-    refetch: refetchFinancials,
-  } = useFinancialReport(symbol);
 
   const chartStartDate =
     typeof candles?.[0]?.time === "string" ? candles[0].time : undefined;
@@ -167,37 +158,7 @@ export function IndustryGroupMemberDetail({
         </div>
 
         <div className="flex-shrink-0">
-          <button
-            onClick={() => setShowFinancialFooter(!showFinancialFooter)}
-            className="w-full flex items-center justify-center gap-1.5 py-1 text-xs text-slate-400 hover:text-slate-200 transition-colors duration-150"
-            aria-expanded={showFinancialFooter}
-            aria-label={
-              showFinancialFooter
-                ? "Hide financial data"
-                : "Show financial data"
-            }
-          >
-            <span>{showFinancialFooter ? "Hide" : "Show"} Financials</span>
-            <ChevronDown
-              className={`w-3.5 h-3.5 transition-transform duration-200 ease-out ${
-                showFinancialFooter ? "rotate-180" : ""
-              }`}
-            />
-          </button>
-          <div
-            className={`overflow-hidden transition-all duration-200 ease-out ${
-              showFinancialFooter
-                ? "max-h-[500px] opacity-100"
-                : "max-h-0 opacity-0"
-            }`}
-          >
-            <FinancialReportChartFooter
-              report={financialData?.report ?? null}
-              isLoading={financialLoading}
-              error={financialError}
-              onRetry={() => refetchFinancials()}
-            />
-          </div>
+          <CollapsibleFinancials symbol={symbol} />
         </div>
       </div>
     </div>
