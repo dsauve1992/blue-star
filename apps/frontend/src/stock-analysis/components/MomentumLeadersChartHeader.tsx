@@ -9,6 +9,7 @@ import {
   INDUSTRY_GROUP_UNIVERSE_ID,
 } from "src/sector-rotation/utils/industry-group-utils";
 import { getQuadrantColor } from "src/sector-rotation/utils/sector-utils";
+import { useStockClassification } from "src/stock-classification/hooks/use-stock-classification";
 
 function extractSymbol(ticker: string): string {
   const parts = ticker.split(":");
@@ -31,6 +32,9 @@ export function MomentumLeadersChartHeader({
   const [logoFailed, setLogoFailed] = useState(false);
   const { data: industryGroupStatusData } = useLatestSectorStatus(
     INDUSTRY_GROUP_UNIVERSE_ID,
+  );
+  const { data: classificationData } = useStockClassification(
+    selectedLeader?.symbol ?? null,
   );
   const industryGroup = selectedLeader?.industryGroup ?? null;
   const quadrant =
@@ -69,9 +73,15 @@ export function MomentumLeadersChartHeader({
                 </h2>
               </div>
             </div>
-            {selectedLeader?.sector && (
+            {classificationData?.sector && (
               <span className="text-xs text-slate-400">
-                {selectedLeader.sector}
+                {classificationData.sector}
+                {classificationData.industry && (
+                  <span className="text-slate-500">
+                    {" "}
+                    · {classificationData.industry}
+                  </span>
+                )}
               </span>
             )}
             {industryGroup && (
