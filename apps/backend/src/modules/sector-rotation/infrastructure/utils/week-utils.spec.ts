@@ -1,3 +1,7 @@
+/**
+ * @jest-environment <rootDir>/../test/config/toronto-timezone-environment.js
+ */
+
 import { WeekUtils } from './week-utils';
 
 describe('WeekUtils.getWeekKey', () => {
