@@ -10,7 +10,7 @@ export class WeekUtils {
 
   private static getIsoWeek(date: Date): { isoYear: number; week: number } {
     const d = new Date(
-      Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()),
+      Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()),
     );
     const dayNum = d.getUTCDay() || 7;
     d.setUTCDate(d.getUTCDate() + 4 - dayNum);
@@ -24,14 +24,14 @@ export class WeekUtils {
 
   static getMondayOfWeek(date: Date): Date {
     const d = new Date(date);
-    const dayOfWeek = d.getDay();
+    const dayOfWeek = d.getUTCDay();
     const daysToMonday = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
-    d.setDate(d.getDate() - daysToMonday);
-    d.setHours(0, 0, 0, 0);
+    d.setUTCDate(d.getUTCDate() - daysToMonday);
+    d.setUTCHours(0, 0, 0, 0);
     return d;
   }
 
   static isMonday(date: Date): boolean {
-    return date.getDay() === 1;
+    return date.getUTCDay() === 1;
   }
 }
