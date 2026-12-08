@@ -310,6 +310,7 @@ function TechnicalChartInner({
   >([]);
   const rsPaneSeriesRefs = useRef<ISeriesApi<"Line">[]>([]); // all series on RS pane (for cleanup)
 
+  const lastBarLegendRef = useRef<LegendData | null>(null);
   const [legend, setLegend] = useState<LegendData | null>(null);
   const [tooltip, setTooltip] = useState<TooltipState | null>(null);
   const [compactLegend, setCompactLegend] = useState(false);
@@ -328,7 +329,7 @@ function TechnicalChartInner({
 
   const handleCrosshairMove = useCallback((param: MouseEventParams) => {
     if (!param.time || !csRef.current) {
-      setLegend(null);
+      setLegend(lastBarLegendRef.current);
       setTooltip(null);
       return;
     }
@@ -337,7 +338,7 @@ function TechnicalChartInner({
       | CandlestickData<Time>
       | undefined;
     if (!ohlc) {
-      setLegend(null);
+      setLegend(lastBarLegendRef.current);
       setTooltip(null);
       return;
     }
@@ -1064,6 +1065,7 @@ function TechnicalChartInner({
         };
       }),
     };
+    lastBarLegendRef.current = lastLegend;
     setLegend(lastLegend);
 
     // ── Scroll position ──────────────────────────────────────────
