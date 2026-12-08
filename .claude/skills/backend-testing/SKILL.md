@@ -166,5 +166,5 @@ Override global UUID mock locally with `jest.spyOn` when a specific value is nee
 cd apps/backend && npm test                              # All unit tests
 cd apps/backend && npx jest src/path/to/file.spec.ts    # Single file
 cd apps/backend && npx jest --watch                     # Watch mode
-cd apps/backend && npx jest --testPathPattern integration # Integration (requires Docker)
+cd apps/backend && npx jest --testPathPatterns integration # Integration (requires Docker)
 ```

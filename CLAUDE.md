@@ -45,7 +45,7 @@ cd apps/backend && npx jest src/modules/watchlist/use-cases/__tests__/add-ticker
 cd apps/backend && npx jest --watch
 
 # Run backend integration tests (requires Docker for TestContainers)
-cd apps/backend && npx jest --testPathPattern integration
+cd apps/backend && npx jest --testPathPatterns integration
 
 # Database migrations (from apps/backend/)
 npx db-migrate create --env dev migration-name --sql-file
