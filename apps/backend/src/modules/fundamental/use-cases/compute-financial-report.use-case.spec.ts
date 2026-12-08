@@ -123,6 +123,43 @@ describe('ComputeFinancialReportUseCase', () => {
     expect(previous.revenue).toBeNull();
   });
 
+  it('exposes the year-ago base, including for quarters beyond the returned 8', async () => {
+    const statements = ['2021', '2022', '2023', '2024'].flatMap((year) =>
+      ['Q1', 'Q2', 'Q3', 'Q4'].map((quarter) =>
+        statement(
+          year,
+          quarter,
+          year === '2022' && quarter === 'Q2' ? 0 : 1,
+          year === '2022' && quarter === 'Q2' ? 0 : 100,
+        ),
+      ),
+    );
+
+    const growths = await run(statements);
+    const q2of2023 = growths[6];
+
+    expect(`${q2of2023.quarter}-${q2of2023.year}`).toBe('Q2-2023');
+    expect(q2of2023.yearAgoEps).toBe(0);
+    expect(q2of2023.yearAgoRevenue).toBe(0);
+  });
+
+  it('returns null year-ago base when the prior-year quarter is missing', async () => {
+    const [latest] = await run([statement('2024', 'Q1', 1)]);
+
+    expect(latest.yearAgoEps).toBeNull();
+    expect(latest.yearAgoRevenue).toBeNull();
+  });
+
+  it('returns null year-ago revenue but a numeric year-ago EPS when the prior quarter has no revenue', async () => {
+    const [latest] = await run([
+      statement('2024', 'Q1', 1, 100),
+      statement('2023', 'Q1', 0, null),
+    ]);
+
+    expect(latest.yearAgoEps).toBe(0);
+    expect(latest.yearAgoRevenue).toBeNull();
+  });
+
   it('orders newest first and ignores non-quarterly periods', async () => {
     const growths = await run([
       statement('2023', 'Q4', 1),

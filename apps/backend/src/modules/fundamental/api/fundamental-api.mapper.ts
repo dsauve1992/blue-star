@@ -22,6 +22,8 @@ export class FundamentalApiMapper {
       revenue: quarterlyGrowth.revenue,
       epsGrowthPercent: quarterlyGrowth.epsGrowthPercent,
       revenueGrowthPercent: quarterlyGrowth.revenueGrowthPercent,
+      yearAgoEps: quarterlyGrowth.yearAgoEps,
+      yearAgoRevenue: quarterlyGrowth.yearAgoRevenue,
     };
   }
 

@@ -93,21 +93,18 @@ function formatQuarterLabel(quarter: string, year: string): string {
 }
 
 function getZeroBaseStyle(
-  quarters: QuarterlyGrowthApiDto[],
   quarter: QuarterlyGrowthApiDto,
   metric: "eps" | "revenue",
   growth: number | null,
 ): Pick<GrowthCell, "growthClassName" | "growthLabel" | "growthTitle"> | null {
   if (growth === null || growth === 0) return null;
-  const yearAgo = String(Number(quarter.year) - 1);
-  const base = quarters.find(
-    (q) => q.quarter === quarter.quarter && q.year === yearAgo,
-  );
-  if (!base || base[metric] !== 0) return null;
+  const yearAgoValue =
+    metric === "eps" ? quarter.yearAgoEps : quarter.yearAgoRevenue;
+  if (yearAgoValue !== 0) return null;
   return {
     growthClassName: "text-slate-400",
     growthLabel: "n/m",
-    growthTitle: `No year-ago base: ${formatNumber(0)} in ${formatQuarterLabel(base.quarter, base.year)}`,
+    growthTitle: `No year-ago base: ${formatNumber(0)} in ${formatQuarterLabel(quarter.quarter, String(Number(quarter.year) - 1))}`,
   };
 }
 
@@ -243,7 +240,7 @@ function QuarterlyGrowthTable({
               q.epsGrowthPercent,
               getGrowthColor(q.epsGrowthPercent),
             ),
-            ...getZeroBaseStyle(quarters, q, "eps", q.epsGrowthPercent),
+            ...getZeroBaseStyle(q, "eps", q.epsGrowthPercent),
             value: formatEps(q.eps),
           })),
         },
@@ -252,7 +249,7 @@ function QuarterlyGrowthTable({
           cells: visible.map((q) => ({
             growth: q.revenueGrowthPercent,
             growthClassName: getGrowthColor(q.revenueGrowthPercent),
-            ...getZeroBaseStyle(quarters, q, "revenue", q.revenueGrowthPercent),
+            ...getZeroBaseStyle(q, "revenue", q.revenueGrowthPercent),
             value: formatNumber(q.revenue),
           })),
         },

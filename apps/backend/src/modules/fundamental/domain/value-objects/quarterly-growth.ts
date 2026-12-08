@@ -6,6 +6,8 @@ export class QuarterlyGrowth {
     public readonly revenue: number | null,
     public readonly epsGrowthPercent: number | null,
     public readonly revenueGrowthPercent: number | null,
+    public readonly yearAgoEps: number | null,
+    public readonly yearAgoRevenue: number | null,
   ) {}
 
   static of(data: {
@@ -15,6 +17,8 @@ export class QuarterlyGrowth {
     revenue: number | null;
     epsGrowthPercent: number | null;
     revenueGrowthPercent: number | null;
+    yearAgoEps: number | null;
+    yearAgoRevenue: number | null;
   }): QuarterlyGrowth {
     return new QuarterlyGrowth(
       data.quarter,
@@ -23,6 +27,8 @@ export class QuarterlyGrowth {
       data.revenue,
       data.epsGrowthPercent,
       data.revenueGrowthPercent,
+      data.yearAgoEps,
+      data.yearAgoRevenue,
     );
   }
 }
