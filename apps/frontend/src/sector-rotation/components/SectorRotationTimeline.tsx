@@ -220,8 +220,18 @@ export function SectorRotationTimeline({
                         >
                           {symbol}
                         </button>
-                        <span title={fullLabel} className="hidden sm:inline">
-                          {fullLabel}
+                        <span
+                          title={fullLabel}
+                          className="hidden overflow-hidden whitespace-nowrap sm:flex sm:w-48 sm:shrink-0 sm:gap-2"
+                        >
+                          <span className="min-w-[3.25rem] shrink-0 font-semibold">
+                            {symbol}
+                          </span>
+                          {sectorName && (
+                            <span className="min-w-0 truncate font-normal">
+                              {sectorName}
+                            </span>
+                          )}
                         </span>
                       </div>
                       {isRevealed && sectorName && (
