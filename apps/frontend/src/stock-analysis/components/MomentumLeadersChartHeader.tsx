@@ -3,12 +3,8 @@ import { TrendingUp } from "lucide-react";
 import { Badge } from "src/global/design-system";
 import type { MomentumLeader } from "../api/momentum-leaders.client";
 import { AddToWatchlistButton } from "src/watchlist/components/AddToWatchlistButton";
-import { useLatestSectorStatus } from "src/sector-rotation/hooks/use-latest-sector-status";
-import {
-  getIndustryGroupQuadrant,
-  INDUSTRY_GROUP_UNIVERSE_ID,
-} from "src/sector-rotation/utils/industry-group-utils";
-import { getQuadrantColor } from "src/sector-rotation/utils/sector-utils";
+import { useIndustryGroupQuadrant } from "src/sector-rotation/hooks/use-industry-group-quadrant";
+import { QuadrantBadge } from "src/sector-rotation/components/QuadrantBadge";
 import { useStockClassification } from "src/stock-classification/hooks/use-stock-classification";
 
 function extractSymbol(ticker: string): string {
@@ -30,17 +26,11 @@ export function MomentumLeadersChartHeader({
   selectedLeader,
 }: MomentumLeadersChartHeaderProps) {
   const [logoFailed, setLogoFailed] = useState(false);
-  const { data: industryGroupStatusData } = useLatestSectorStatus(
-    INDUSTRY_GROUP_UNIVERSE_ID,
-  );
   const { data: classificationData } = useStockClassification(
     selectedLeader?.symbol ?? null,
   );
   const industryGroup = selectedLeader?.industryGroup ?? null;
-  const quadrant =
-    industryGroup && industryGroupStatusData?.sectors
-      ? getIndustryGroupQuadrant(industryGroup, industryGroupStatusData.sectors)
-      : null;
+  const quadrant = useIndustryGroupQuadrant(industryGroup);
 
   // Reset logo failure when ticker changes
   useEffect(() => {
@@ -89,13 +79,7 @@ export function MomentumLeadersChartHeader({
                 <span className="text-xs text-slate-400">
                   Group: <span className="text-slate-300">{industryGroup}</span>
                 </span>
-                {quadrant && (
-                  <span
-                    className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium border ${getQuadrantColor(quadrant)}`}
-                  >
-                    {quadrant}
-                  </span>
-                )}
+                <QuadrantBadge quadrant={quadrant} />
               </span>
             )}
             {selectedLeader?.consolidatingDaily && (

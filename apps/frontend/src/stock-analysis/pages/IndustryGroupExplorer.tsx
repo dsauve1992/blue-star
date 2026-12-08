@@ -10,13 +10,9 @@ import {
 import { useIndustryGroups } from "../hooks/use-industry-groups";
 import { useIndustryGroupRatings } from "../hooks/use-industry-group-ratings";
 import { useChartGridKeyboardNavigation } from "src/global/hooks/use-chart-grid-keyboard-navigation";
-import { useLatestSectorStatus } from "src/sector-rotation/hooks/use-latest-sector-status";
+import { useIndustryGroupQuadrant } from "src/sector-rotation/hooks/use-industry-group-quadrant";
 import { useIndustryGroupQuadrantHistory } from "src/sector-rotation/hooks/use-industry-group-quadrant-history";
-import {
-  getIndustryGroupQuadrant,
-  INDUSTRY_GROUP_UNIVERSE_ID,
-} from "src/sector-rotation/utils/industry-group-utils";
-import { getQuadrantColor } from "src/sector-rotation/utils/sector-utils";
+import { QuadrantBadge } from "src/sector-rotation/components/QuadrantBadge";
 import { IndustryGroupSelector } from "../components/IndustryGroupSelector";
 import { ChartGridCard } from "../components/ChartGridCard";
 import { IndustryGroupMemberDetail } from "../components/IndustryGroupMemberDetail";
@@ -104,9 +100,6 @@ export default function IndustryGroupExplorer() {
       ?.scrollIntoView({ block: "nearest" });
   }, [selectedTicker]);
 
-  const { data: industryGroupStatusData } = useLatestSectorStatus(
-    INDUSTRY_GROUP_UNIVERSE_ID,
-  );
   const [quadrantHistoryRange] = useState(() => ({
     start: isoDaysAgo(GRID_QUADRANT_LOOKBACK_DAYS),
     end: isoDaysAgo(0),
@@ -116,9 +109,7 @@ export default function IndustryGroupExplorer() {
     quadrantHistoryRange.start,
     quadrantHistoryRange.end,
   );
-  const quadrant = industryGroupStatusData?.sectors
-    ? getIndustryGroupQuadrant(selectedGroup, industryGroupStatusData.sectors)
-    : null;
+  const quadrant = useIndustryGroupQuadrant(selectedGroup);
 
   return (
     <PageContainer fullWidth noPadding>
@@ -136,13 +127,7 @@ export default function IndustryGroupExplorer() {
               onSelect={handleSelectGroup}
             />
           </div>
-          {quadrant && (
-            <span
-              className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium whitespace-nowrap border ${getQuadrantColor(quadrant)}`}
-            >
-              {quadrant}
-            </span>
-          )}
+          <QuadrantBadge quadrant={quadrant} />
           {selectedGroup && ratingsData && (
             <span className="text-xs text-slate-500">
               {ratingsData.ratings.length} members · ranked as of{" "}
