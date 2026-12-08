@@ -33,7 +33,9 @@ COPY turbo.json ./
 COPY apps/backend/package*.json ./apps/backend/
 
 # Install production dependencies only
-RUN npm ci --workspace=backend --omit=dev
+RUN npm ci --workspace=backend --omit=dev \
+ && npm cache clean --force \
+ && rm -rf /root/.cache
 
 COPY apps/backend/python/requirements.txt ./apps/backend/python/
 
