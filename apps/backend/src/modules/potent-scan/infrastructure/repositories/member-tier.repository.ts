@@ -90,7 +90,13 @@ export class MemberTierRepositoryImpl implements MemberTierRepository {
   activeMemberDailyCounts(
     clusterIds: ClusterId[],
   ): Promise<Map<string, DailyTierCounts[]>> {
-    return this.dailyCounts(clusterIds, 'AND m.removed_at IS NULL');
+    return this.dailyCounts(
+      clusterIds,
+      `AND EXISTS (SELECT 1 FROM potent_cluster_members a
+                   WHERE a.cluster_id = m.cluster_id
+                     AND a.ticker = m.ticker
+                     AND a.removed_at IS NULL)`,
+    );
   }
 
   private async dailyCounts(
