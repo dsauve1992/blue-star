@@ -11,7 +11,8 @@ import {
   CHART_EXCHANGE,
   MEMBER_MOVING_AVERAGES,
 } from "../constants/member-chart";
-import { formatSessionDate, formatTimestampDate } from "../utils/format";
+import { formatMarketDate } from "src/global/utils/market-clock";
+import { formatTimestampDate } from "../utils/format";
 import { joinMarkers } from "../utils/join-marker";
 import { formatPercent, returnClass } from "../utils/member-stats";
 import { SourceLink } from "./SourceLink";
@@ -137,8 +138,8 @@ export function ClusterMemberDetailPanel({
               <div className={LABEL_CLASS}>
                 Tier path
                 <span className="ml-1 font-normal normal-case tracking-normal">
-                  ({formatSessionDate(tierDates[0])} →{" "}
-                  {formatSessionDate(tierDates[tierDates.length - 1])})
+                  ({formatMarketDate(tierDates[0])} →{" "}
+                  {formatMarketDate(tierDates[tierDates.length - 1])})
                 </span>
               </div>
               <div

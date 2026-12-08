@@ -14,7 +14,7 @@ import {
 import { EmaBandSeries, type EmaBandData } from "./ema-band-series";
 import type { MarketBreadthSession } from "../api/market-breadth.types";
 import { formatPercent } from "../utils/format-percent";
-import { formatSessionDate } from "../utils/format-session-date";
+import { formatMarketDate } from "src/global/utils/market-clock";
 
 const HIGHS_COLOR = "#3b82f6";
 export const EMA10_COLOR = "#ef4444";
@@ -354,7 +354,7 @@ export function MarketBreadthChart({ sessions }: MarketBreadthChartProps) {
           style={{ left: hover.x, width: TOOLTIP_WIDTH }}
         >
           <div className="mb-1 font-semibold text-slate-50">
-            {formatSessionDate(hover.session.date)}
+            {formatMarketDate(hover.session.date)}
           </div>
           <TooltipSection title="Equal-weight S&P 500 (RSP)">
             <TooltipRow

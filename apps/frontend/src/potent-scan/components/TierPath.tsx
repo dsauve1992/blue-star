@@ -1,6 +1,7 @@
 import { cn } from "src/global/design-system";
 import type { MemberTierPoint, Tier } from "../api/potent-scan.client";
-import { formatSessionDate, formatShortSessionDate } from "../utils/format";
+import { formatMarketDate } from "src/global/utils/market-clock";
+import { formatShortSessionDate } from "../utils/format";
 
 const TIER_CELL_CLASS: Record<Tier, string> = {
   Lead: "bg-success-500 dark:bg-success-400",
@@ -60,7 +61,7 @@ export function TierPath({ dates, tiers }: TierPathProps) {
       <div className="flex gap-0.5">
         {dates.map((date) => {
           const tier = tierByDate.get(date);
-          const label = `${formatSessionDate(date)}: ${tier ?? "no data"}`;
+          const label = `${formatMarketDate(date)}: ${tier ?? "no data"}`;
           return (
             <span
               key={date}

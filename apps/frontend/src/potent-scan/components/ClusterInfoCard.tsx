@@ -1,6 +1,7 @@
 import { Card } from "src/global/design-system";
 import type { ClusterDetail } from "../api/potent-scan.client";
-import { formatSessionDate, formatTimestampDate } from "../utils/format";
+import { formatMarketDate } from "src/global/utils/market-clock";
+import { formatTimestampDate } from "../utils/format";
 import { SourceLink } from "./SourceLink";
 
 export function ClusterInfoCard({ cluster }: { cluster: ClusterDetail }) {
@@ -30,7 +31,7 @@ export function ClusterInfoCard({ cluster }: { cluster: ClusterDetail }) {
           {cluster.origin === "manual"
             ? "Manual"
             : `AI proposal ${cluster.origin}`}{" "}
-          · scan of {formatSessionDate(cluster.sourceScanDate)}
+          · scan of {formatMarketDate(cluster.sourceScanDate)}
         </dd>
         <dt className="text-slate-500 dark:text-slate-400">Created</dt>
         <dd className="text-slate-900 dark:text-slate-100">

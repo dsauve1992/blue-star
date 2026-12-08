@@ -20,7 +20,7 @@ import { getQuadrantColor } from "src/sector-rotation/utils/sector-utils";
 import { IndustryGroupSelector } from "../components/IndustryGroupSelector";
 import { ChartGridCard } from "../components/ChartGridCard";
 import { IndustryGroupMemberDetail } from "../components/IndustryGroupMemberDetail";
-import { formatScanDate } from "../utils/format-scan-date";
+import { formatMarketDate } from "src/global/utils/market-clock";
 
 // Industry-group RS ratings are keyed only by symbol; we don't track the
 // listing exchange. Yahoo (the wired chart-data service) only reads it to
@@ -146,7 +146,7 @@ export default function IndustryGroupExplorer() {
           {selectedGroup && ratingsData && (
             <span className="text-xs text-slate-500">
               {ratingsData.ratings.length} members · ranked as of{" "}
-              {formatScanDate(ratingsData.computedAt)}
+              {formatMarketDate(ratingsData.computedAt)}
             </span>
           )}
           {groupsError && (

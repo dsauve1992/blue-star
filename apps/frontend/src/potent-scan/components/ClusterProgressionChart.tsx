@@ -8,7 +8,7 @@ import {
 } from "lightweight-charts";
 import type { DailyTierCounts } from "../api/potent-scan.client";
 import { TIER_SERIES } from "../constants/tier-series";
-import { formatSessionDate } from "../utils/format";
+import { formatMarketDate } from "src/global/utils/market-clock";
 
 export function ClusterProgressionChart({ days }: { days: DailyTierCounts[] }) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -93,7 +93,7 @@ export function ClusterProgressionChart({ days }: { days: DailyTierCounts[] }) {
   return (
     <div className="overflow-hidden rounded-md border border-slate-700 bg-black">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-slate-700 px-3 py-2 font-mono text-xs text-slate-300">
-        <span>{formatSessionDate(shownDay.date)}</span>
+        <span>{formatMarketDate(shownDay.date)}</span>
         {[...TIER_SERIES].reverse().map((tier) => (
           <span key={tier.label} className="inline-flex items-center gap-1.5">
             <span

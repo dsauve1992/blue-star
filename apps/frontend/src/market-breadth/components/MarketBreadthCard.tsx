@@ -10,7 +10,7 @@ import {
 import { useMarketBreadth } from "../hooks/use-market-breadth";
 import type { BreadthGauge, BreadthState } from "../api/market-breadth.types";
 import { formatPercent } from "../utils/format-percent";
-import { formatSessionDate } from "../utils/format-session-date";
+import { formatMarketDate } from "src/global/utils/market-clock";
 import { isMarketBreadthStale } from "../utils/market-breadth-staleness";
 import {
   EMA10_COLOR,
@@ -139,7 +139,7 @@ export function MarketBreadthCard() {
           {latest && (
             <div className="flex items-center gap-2">
               <span className="text-sm text-slate-500 dark:text-slate-400">
-                As of {formatSessionDate(latest.date)}
+                As of {formatMarketDate(latest.date)}
               </span>
               {stale && <Badge variant="warning">Stale</Badge>}
               {latest.partial && <Badge variant="warning">Partial</Badge>}
@@ -154,7 +154,7 @@ export function MarketBreadthCard() {
         )}
         {latest && stale && (
           <p className="text-sm text-warning-800 dark:text-warning-200">
-            No breadth session since {formatSessionDate(latest.date)}; the
+            No breadth session since {formatMarketDate(latest.date)}; the
             nightly run may have failed. The verdicts below are not current.
           </p>
         )}
