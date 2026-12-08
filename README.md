@@ -108,7 +108,7 @@ npm run build
 
 cd apps/backend
 npx jest src/path/to/file.spec.ts            # single test file
-npx jest --testPathPattern integration       # needs Docker (TestContainers)
+npx jest --testPathPatterns integration      # needs Docker (TestContainers)
 npm run migrate:create -- my-migration --sql-file
 npm run migrate:up
 ```
