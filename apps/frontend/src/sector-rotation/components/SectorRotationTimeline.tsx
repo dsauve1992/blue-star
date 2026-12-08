@@ -3,6 +3,10 @@ import { Card } from "src/global/design-system";
 import type { SectorRotationDataPoint } from "../api/sector-rotation.client";
 import { parseLocalDate } from "../utils/parse-local-date";
 import { formatDisplayDate } from "../utils/format-display-date";
+import {
+  lastPlottedDate,
+  orderSymbolsByQuadrant,
+} from "../utils/timeline-row-order";
 
 const QUADRANT_STYLES = [
   {
@@ -111,9 +115,10 @@ export function SectorRotationTimeline({
     return time >= windowStart.getTime() && time <= windowEnd.getTime();
   };
 
-  const sectorSymbols = Array.from(
-    new Set(dataPoints.map((p) => p.sectorSymbol)),
-  ).sort();
+  const sectorSymbols = orderSymbolsByQuadrant(
+    dataPoints,
+    lastPlottedDate(uniqueDates, isInWindow),
+  );
 
   return (
     <Card className="p-6">
@@ -130,6 +135,7 @@ export function SectorRotationTimeline({
               are plotted on the RRG
             </>
           )}
+          {" · sorted by quadrant in the last plotted week"}
         </p>
       </div>
       <div
