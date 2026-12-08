@@ -11,6 +11,14 @@ import { CLUSTER_ID, cluster } from '../test/fixtures';
 import { toClusterDto } from './cluster.dto';
 import { ListClustersUseCase } from './list-clusters.use-case';
 
+const leadSeries = (leads: number[]) =>
+  leads.map((lead, index) => ({
+    date: SessionDate.of(`2026-11-${String(16 + index).padStart(2, '0')}`),
+    lead,
+    mediocre: 0,
+    lag: 0,
+  }));
+
 describe('ListClustersUseCase', () => {
   let useCase: ListClustersUseCase;
   let repository: jest.Mocked<ClusterRepository>;
@@ -27,6 +35,7 @@ describe('ListClustersUseCase', () => {
       saveAll: jest.fn(),
       findByCluster: jest.fn(),
       dailyCountsByCluster: jest.fn().mockResolvedValue(new Map()),
+      activeMemberDailyCounts: jest.fn().mockResolvedValue(new Map()),
       activeLeadCountsOnLatestDate: jest.fn().mockResolvedValue(new Map()),
     };
     const module = await Test.createTestingModule({
@@ -151,6 +160,25 @@ describe('ListClustersUseCase', () => {
         ],
       },
       { id: OTHER_ID, leadCount: 0, leadShare: [], dailyTierCounts: [] },
+    ]);
+  });
+
+  it('should derive the phase from the active-member counts and chart the full counts', async () => {
+    tierRepository.dailyCountsByCluster.mockResolvedValue(
+      new Map([[CLUSTER_ID, leadSeries([2, 2, 2, 2, 1, 1])]]),
+    );
+    tierRepository.activeMemberDailyCounts.mockResolvedValue(
+      new Map([[CLUSTER_ID, leadSeries([1, 1, 1, 1, 1, 1])]]),
+    );
+
+    const result = await useCase.execute({});
+
+    expect(tierRepository.activeMemberDailyCounts).toHaveBeenNthCalledWith(1, [
+      ClusterId.of(CLUSTER_ID),
+    ]);
+    expect(result.clusters[0].phase).toBe('steady');
+    expect(result.clusters[0].dailyTierCounts.map(({ lead }) => lead)).toEqual([
+      2, 2, 2, 2, 1, 1,
     ]);
   });
 });

@@ -30,8 +30,9 @@ export class ListClustersUseCase {
   ): Promise<ListClustersResponseDto> {
     const clusters = await this.repository.findAll(request.status);
     const clusterIds = clusters.map((cluster) => cluster.id);
-    const [dailyCounts, activeLeadCounts] = await Promise.all([
+    const [dailyCounts, activeCounts, activeLeadCounts] = await Promise.all([
       this.tierRepository.dailyCountsByCluster(clusterIds),
+      this.tierRepository.activeMemberDailyCounts(clusterIds),
       this.tierRepository.activeLeadCountsOnLatestDate(clusterIds),
     ]);
     return {
@@ -39,6 +40,7 @@ export class ListClustersUseCase {
         toClusterSummaryDto(
           cluster,
           dailyCounts.get(cluster.id.value) ?? [],
+          activeCounts.get(cluster.id.value) ?? [],
           activeLeadCounts.get(cluster.id.value) ?? 0,
         ),
       ),

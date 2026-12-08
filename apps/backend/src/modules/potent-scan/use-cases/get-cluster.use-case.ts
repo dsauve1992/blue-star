@@ -27,14 +27,16 @@ export class GetClusterUseCase {
     if (!cluster) {
       throw new NotFoundError(`Cluster ${request.clusterId.value} not found`);
     }
-    const [tiers, dailyCounts] = await Promise.all([
+    const [tiers, dailyCounts, activeCounts] = await Promise.all([
       this.tierRepository.findByCluster(cluster.id),
       this.tierRepository.dailyCountsByCluster([cluster.id]),
+      this.tierRepository.activeMemberDailyCounts([cluster.id]),
     ]);
     return toClusterDetailDto(
       cluster,
       tiers,
       dailyCounts.get(cluster.id.value) ?? [],
+      activeCounts.get(cluster.id.value) ?? [],
     );
   }
 }

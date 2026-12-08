@@ -81,8 +81,27 @@ export class MemberTierRepositoryImpl implements MemberTierRepository {
     }));
   }
 
-  async dailyCountsByCluster(
+  dailyCountsByCluster(
     clusterIds: ClusterId[],
+  ): Promise<Map<string, DailyTierCounts[]>> {
+    return this.dailyCounts(clusterIds, '');
+  }
+
+  activeMemberDailyCounts(
+    clusterIds: ClusterId[],
+  ): Promise<Map<string, DailyTierCounts[]>> {
+    return this.dailyCounts(
+      clusterIds,
+      `AND EXISTS (SELECT 1 FROM potent_cluster_members a
+                   WHERE a.cluster_id = m.cluster_id
+                     AND a.ticker = m.ticker
+                     AND a.removed_at IS NULL)`,
+    );
+  }
+
+  private async dailyCounts(
+    clusterIds: ClusterId[],
+    extraFilter: string,
   ): Promise<Map<string, DailyTierCounts[]>> {
     const counts = new Map<string, DailyTierCounts[]>();
     if (clusterIds.length === 0) return counts;
@@ -94,7 +113,7 @@ export class MemberTierRepositoryImpl implements MemberTierRepository {
               COUNT(DISTINCT m.ticker) FILTER (WHERE t.tier = 'Lag')::int AS lag
        FROM potent_member_tiers t
        JOIN potent_cluster_members m ON m.id = t.member_id
-       WHERE m.cluster_id = ANY($1)
+       WHERE m.cluster_id = ANY($1) ${extraFilter}
        GROUP BY m.cluster_id, t.session_date
        ORDER BY t.session_date`,
       [clusterIds.map((id) => id.value)],

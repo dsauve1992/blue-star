@@ -103,6 +103,7 @@ export const toClusterDetailDto = (
   cluster: Cluster,
   tiers: MemberTier[],
   dailyCounts: DailyTierCounts[],
+  phaseCounts: DailyTierCounts[],
 ): ClusterDetailDto => {
   const base = toClusterDto(cluster);
   return {
@@ -123,13 +124,14 @@ export const toClusterDetailDto = (
       };
     }),
     dailyTierCounts: toDailyTierCountsDtos(dailyCounts),
-    phase: clusterPhaseOf(dailyCounts),
+    phase: clusterPhaseOf(phaseCounts),
   };
 };
 
 export const toClusterSummaryDto = (
   cluster: Cluster,
   dailyCounts: DailyTierCounts[],
+  phaseCounts: DailyTierCounts[],
   activeLeadCount: number,
 ): ClusterSummaryDto => ({
   ...toClusterDto(cluster),
@@ -139,5 +141,5 @@ export const toClusterSummaryDto = (
     share: counts.lead / (counts.lead + counts.mediocre + counts.lag),
   })),
   dailyTierCounts: toDailyTierCountsDtos(dailyCounts),
-  phase: clusterPhaseOf(dailyCounts),
+  phase: clusterPhaseOf(phaseCounts),
 });
