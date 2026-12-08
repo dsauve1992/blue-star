@@ -380,6 +380,35 @@ describe('MemberTierRepository Integration', () => {
     );
   });
 
+  it('should leave a removed member out of the active-member counts only', async () => {
+    const dates = [
+      '2026-11-16',
+      '2026-11-17',
+      '2026-11-18',
+      '2026-11-19',
+      '2026-11-20',
+      '2026-11-23',
+    ];
+    await repository.saveAll([
+      ...dates.map((date) => tier(memberId('AAA'), date, 'Lead')),
+      ...dates.slice(0, 4).map((date) => tier(memberId('BBB'), date, 'Lead')),
+    ]);
+    await databaseService.query(
+      `UPDATE potent_cluster_members SET removed_at = NOW() WHERE id = $1`,
+      [memberId('BBB')],
+    );
+    const ids = [ClusterId.of(CLUSTER_ID)];
+    const leads = (counts: Map<string, { lead: number }[]>) =>
+      counts.get(CLUSTER_ID)?.map(({ lead }) => lead);
+
+    expect(leads(await repository.dailyCountsByCluster(ids))).toEqual([
+      2, 2, 2, 2, 1, 1,
+    ]);
+    expect(leads(await repository.activeMemberDailyCounts(ids))).toEqual([
+      1, 1, 1, 1, 1, 1,
+    ]);
+  });
+
   it('should return no counts for clusters without tiers', async () => {
     expect(
       await repository.dailyCountsByCluster([ClusterId.of(CLUSTER_ID)]),

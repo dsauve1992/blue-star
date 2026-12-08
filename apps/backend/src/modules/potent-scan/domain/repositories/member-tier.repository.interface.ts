@@ -7,6 +7,9 @@ export interface MemberTierRepository {
   dailyCountsByCluster(
     clusterIds: ClusterId[],
   ): Promise<Map<string, DailyTierCounts[]>>;
+  activeMemberDailyCounts(
+    clusterIds: ClusterId[],
+  ): Promise<Map<string, DailyTierCounts[]>>;
   activeLeadCountsOnLatestDate(
     clusterIds: ClusterId[],
   ): Promise<Map<string, number>>;

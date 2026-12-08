@@ -71,6 +71,7 @@ describe('TrackMemberTiersUseCase', () => {
       saveAll: jest.fn().mockResolvedValue(undefined),
       findByCluster: jest.fn(),
       dailyCountsByCluster: jest.fn(),
+      activeMemberDailyCounts: jest.fn(),
       activeLeadCountsOnLatestDate: jest.fn(),
     };
 
