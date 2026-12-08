@@ -23,6 +23,7 @@ describe('QueryRsRatingsUseCase', () => {
     symbol: string,
     industryGroup = 'Semiconductors & Semiconductor Equipment',
     rsRating = 91,
+    groupComputedAt = computedAt,
   ) =>
     IndustryGroupRsRating.of({
       symbol,
@@ -30,7 +31,7 @@ describe('QueryRsRatingsUseCase', () => {
       rsRating,
       weightedScore: 8,
       groupSize: 30,
-      computedAt,
+      computedAt: groupComputedAt,
     });
 
   beforeEach(async () => {
@@ -106,6 +107,31 @@ describe('QueryRsRatingsUseCase', () => {
     expect(result.ratings).toMatchObject([
       { symbol: 'NVDA', industryGroupRsRating: null, industryGroup: null },
       { symbol: 'AMD', industryGroupRsRating: 70, industryGroup: 'Software' },
+    ]);
+  });
+
+  it('drops the group rating when it comes from an older run than the market-wide rating', async () => {
+    mockRepository.getLatestRatings.mockResolvedValue([
+      RsRating.of({
+        symbol: 'NVDA',
+        rsRating: 97,
+        weightedScore: 1.5,
+        computedAt: new Date('2026-12-04T00:00:00.000Z'),
+      }),
+    ]);
+    mockIndustryGroupRepository.getLatestRatings.mockResolvedValue([
+      groupRating(
+        'NVDA',
+        'Semiconductors & Semiconductor Equipment',
+        91,
+        new Date('2026-11-27T00:00:00.000Z'),
+      ),
+    ]);
+
+    const result = await useCase.execute({ symbols: ['NVDA'] });
+
+    expect(result.ratings).toMatchObject([
+      { symbol: 'NVDA', industryGroupRsRating: null, industryGroup: null },
     ]);
   });
 

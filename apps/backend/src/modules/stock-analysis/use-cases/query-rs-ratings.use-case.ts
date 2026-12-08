@@ -44,12 +44,17 @@ export class QueryRsRatingsUseCase {
 
     return {
       ratings: ratings.map((r) => {
-        const group = groupBySymbol.get(r.symbol);
+        const computedAt = r.computedAt.toISOString().split('T')[0];
+        const candidate = groupBySymbol.get(r.symbol);
+        const group =
+          candidate?.computedAt.toISOString().split('T')[0] === computedAt
+            ? candidate
+            : undefined;
         return {
           symbol: r.symbol,
           rsRating: r.rsRating,
           weightedScore: r.weightedScore,
-          computedAt: r.computedAt.toISOString().split('T')[0],
+          computedAt,
           industryGroupRsRating: group?.rsRating ?? null,
           industryGroup: group?.industryGroup ?? null,
         };
