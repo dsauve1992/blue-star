@@ -8,7 +8,7 @@ import { useStockClassification } from "src/stock-classification/hooks/use-stock
 import { useIndustryGroupSymbol } from "src/sector-rotation/hooks/use-industry-group-symbol";
 import { useIndustryGroupQuadrantHistory } from "src/sector-rotation/hooks/use-industry-group-quadrant-history";
 import { buildQuadrantSegments } from "src/stock-analysis/utils/quadrant-segments";
-import { getQuadrantColor } from "src/sector-rotation/utils/sector-utils";
+import { QuadrantBadge } from "src/sector-rotation/components/QuadrantBadge";
 import type { QuadrantType } from "src/sector-rotation/api/sector-rotation.client";
 import { getDefaultMovingAverages } from "src/market-data/utils/chart-utils";
 import {
@@ -107,13 +107,7 @@ export function IndustryGroupMemberDetail({
               )}
             </span>
           )}
-          {quadrant && (
-            <span
-              className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium whitespace-nowrap border ${getQuadrantColor(quadrant)}`}
-            >
-              {quadrant}
-            </span>
-          )}
+          <QuadrantBadge quadrant={quadrant} />
         </div>
         <AddToWatchlistButton ticker={tickerFullName} />
       </header>

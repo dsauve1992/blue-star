@@ -10,14 +10,10 @@ import {
 } from "src/market-data/api/chart-data.client";
 import type { MovingAverageConfig } from "src/market-data/utils/chart-utils";
 import type { Watchlist } from "../api/watchlist.client";
-import { useLatestSectorStatus } from "src/sector-rotation/hooks/use-latest-sector-status";
 import { useStockClassification } from "src/stock-classification/hooks/use-stock-classification";
 import { useIndustryGroupSymbol } from "src/sector-rotation/hooks/use-industry-group-symbol";
-import { getQuadrantColor } from "src/sector-rotation/utils/sector-utils";
-import {
-  getIndustryGroupQuadrant,
-  INDUSTRY_GROUP_UNIVERSE_ID,
-} from "src/sector-rotation/utils/industry-group-utils";
+import { useIndustryGroupQuadrant } from "src/sector-rotation/hooks/use-industry-group-quadrant";
+import { QuadrantBadge } from "src/sector-rotation/components/QuadrantBadge";
 import { LoadingSpinner } from "src/global/design-system";
 
 function getEmptyStateCopy(
@@ -90,10 +86,6 @@ export function ChartPanel({
   const [showFinancialFooter, setShowFinancialFooter] = useState(true);
   const emptyState = getEmptyStateCopy(watchlistsError, selectedWatchlist);
 
-  const { data: industryGroupStatusData } = useLatestSectorStatus(
-    INDUSTRY_GROUP_UNIVERSE_ID,
-  );
-
   const { data: classificationData } = useStockClassification(symbol);
   const sectorName = classificationData?.sector ?? null;
   const industryName = classificationData?.industry ?? null;
@@ -116,9 +108,7 @@ export function ChartPanel({
     interval,
     includeExtendedHours,
   });
-  const quadrant = industryGroupStatusData?.sectors
-    ? getIndustryGroupQuadrant(industryGroup, industryGroupStatusData.sectors)
-    : null;
+  const quadrant = useIndustryGroupQuadrant(industryGroup);
 
   return (
     <main className="flex-1 flex flex-col min-w-0">
@@ -142,11 +132,7 @@ export function ChartPanel({
                 <span className="text-xs text-slate-400">
                   Group: <span className="text-slate-300">{industryGroup}</span>
                 </span>
-                <span
-                  className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium border ${getQuadrantColor(quadrant)}`}
-                >
-                  {quadrant}
-                </span>
+                <QuadrantBadge quadrant={quadrant} />
               </span>
             )}
           </div>
