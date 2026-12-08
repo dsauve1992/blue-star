@@ -7,6 +7,8 @@ export interface QuarterlyGrowthApiDto {
   revenue: number | null;
   epsGrowthPercent: number | null;
   revenueGrowthPercent: number | null;
+  yearAgoEps: number | null;
+  yearAgoRevenue: number | null;
 }
 
 export interface AnnualGrowthApiDto {

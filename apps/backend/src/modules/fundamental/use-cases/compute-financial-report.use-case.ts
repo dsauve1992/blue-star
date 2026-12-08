@@ -117,6 +117,8 @@ export class ComputeFinancialReportUseCase {
         revenue: current.revenue,
         epsGrowthPercent,
         revenueGrowthPercent,
+        yearAgoEps: previous?.eps ?? null,
+        yearAgoRevenue: previous?.revenue ?? null,
       });
     });
   }
