@@ -34,7 +34,7 @@ RUN npm run build --workspace=frontend
 RUN find apps/frontend/dist -type f \( -name '*.js' -o -name '*.css' -o -name '*.html' -o -name '*.svg' \) -exec gzip -9 -k -n {} +
 
 # Production stage - Nginx to serve static files
-FROM nginx:1.31.10-alpine AS production
+FROM nginx:1.31.11-alpine AS production
 
 # Install curl for reliable health checks
 RUN apk add --no-cache curl
