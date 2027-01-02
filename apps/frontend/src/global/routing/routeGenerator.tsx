@@ -13,6 +13,7 @@ import IndustryGroupExplorer from "../../stock-analysis/pages/IndustryGroupExplo
 import Watchlist from "../../watchlist/pages/Watchlist";
 import SectorRotation from "../../sector-rotation/pages/SectorRotation";
 import ChartSandbox from "../../market-data/pages/ChartSandbox";
+import { TradingJournal } from "../../brokerage/pages/TradingJournal";
 import { PotentScan } from "../../potent-scan/pages/PotentScan";
 import { ClusterDetail } from "../../potent-scan/pages/ClusterDetail";
 
@@ -30,6 +31,7 @@ const componentMap = {
   "/potent-scan": PotentScan,
   "/potent-scan/clusters/:id": ClusterDetail,
   "/chart-sandbox": ChartSandbox,
+  "/journal": TradingJournal,
 } as const;
 
 export function generateRoutes() {
