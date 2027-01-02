@@ -1,26 +1,26 @@
+import {
+  getMarketDateKey,
+  getMarketWeekStartKey,
+} from '../../../../shared/utils/market-clock';
+
 export class AnalysisDate {
-  private constructor(public readonly value: Date) {}
+  private constructor(public readonly value: string) {}
 
   static of(date: Date): AnalysisDate {
-    return new AnalysisDate(
-      new Date(date.getFullYear(), date.getMonth(), date.getDate()),
-    );
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return new AnalysisDate(`${date.getFullYear()}-${month}-${day}`);
   }
 
   static today(): AnalysisDate {
-    return AnalysisDate.of(new Date());
+    return new AnalysisDate(getMarketDateKey());
   }
 
-  static forWeekly(date: Date): AnalysisDate {
-    const d = new Date(date);
-    const day = d.getDay();
-    const diff = d.getDate() - day + (day === 0 ? -6 : 1);
-    const monday = new Date(d);
-    monday.setDate(diff);
-    return AnalysisDate.of(monday);
+  static forWeekly(): AnalysisDate {
+    return new AnalysisDate(getMarketWeekStartKey());
   }
 
   toISOString(): string {
-    return this.value.toISOString().split('T')[0];
+    return this.value;
   }
 }

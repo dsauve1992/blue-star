@@ -33,15 +33,19 @@ COPY turbo.json ./
 COPY apps/backend/package*.json ./apps/backend/
 
 # Install production dependencies only
-RUN npm ci --workspace=backend --omit=dev
+RUN npm ci --workspace=backend --omit=dev \
+ && npm cache clean --force \
+ && rm -rf /root/.cache
+
+COPY apps/backend/python/requirements.txt ./apps/backend/python/
 
 # Install additional Python dependencies for screener
 COPY apps/screener/requirements.txt ./apps/screener/
-RUN pip3 install --no-cache-dir --break-system-packages "$(grep '^yfinance' apps/screener/requirements.txt)"
+RUN pip3 install --no-cache-dir --break-system-packages -c apps/backend/python/requirements.txt "$(grep '^yfinance' apps/screener/requirements.txt)"
 
 # Install additional Python dependencies for theme_extractor
 COPY apps/theme_extractor/requirements.txt ./apps/theme_extractor/
-RUN pip3 install --no-cache-dir --break-system-packages -r apps/theme_extractor/requirements.txt
+RUN pip3 install --no-cache-dir --break-system-packages -c apps/backend/python/requirements.txt -r apps/theme_extractor/requirements.txt
 
 # Copy built application
 COPY --from=builder /app/apps/backend/dist ./apps/backend/dist
@@ -60,6 +64,7 @@ COPY apps/backend/migrations ./apps/backend/migrations
 WORKDIR /app/apps/backend
 
 USER node
+ENV NO_COLOR=1
 
 # Expose port
 EXPOSE 3000

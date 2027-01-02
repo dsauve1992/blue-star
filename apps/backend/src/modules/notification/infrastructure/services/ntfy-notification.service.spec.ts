@@ -85,6 +85,40 @@ describe('NtfyNotificationService', () => {
     });
   });
 
+  it('appends the configured suffix to the posted topic', async () => {
+    await buildService({ NTFY_TOPIC_SUFFIX: 'abc_123-x' }).send(baseRequest());
+
+    expect(sentBody().topic).toBe('alerts-abc_123-x');
+  });
+
+  it.each([[undefined], ['']])(
+    'leaves the topic unchanged when the suffix is %p',
+    async (suffix) => {
+      await buildService(
+        suffix === undefined ? {} : { NTFY_TOPIC_SUFFIX: suffix },
+      ).send(baseRequest());
+
+      expect(sentBody().topic).toBe('alerts');
+    },
+  );
+
+  it.each([['a/b'], ['a'.repeat(41)]])(
+    'throws at construction for the invalid suffix %p',
+    (suffix) => {
+      expect(() => buildService({ NTFY_TOPIC_SUFFIX: suffix })).toThrow(
+        'NTFY_TOPIC_SUFFIX',
+      );
+    },
+  );
+
+  it('accepts a 40-character suffix', async () => {
+    await buildService({ NTFY_TOPIC_SUFFIX: 'a'.repeat(40) }).send(
+      baseRequest(),
+    );
+
+    expect(sentBody().topic).toBe(`alerts-${'a'.repeat(40)}`);
+  });
+
   it('passes an abort signal to fetch', async () => {
     await buildService().send(baseRequest());
 

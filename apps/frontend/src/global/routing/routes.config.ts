@@ -62,6 +62,18 @@ export const routes: RouteConfig[] = [
     showInNavigation: true,
   },
   {
+    path: "/potent-scan",
+    label: "Potent",
+    isProtected: true,
+    showInNavigation: true,
+  },
+  {
+    path: "/potent-scan/clusters/:id",
+    label: "Cluster",
+    isProtected: true,
+    showInNavigation: false,
+  },
+  {
     path: "/journal",
     label: "Trading Journal",
     isProtected: true,

@@ -12,6 +12,7 @@ import request from 'supertest';
 import { AuthGuard } from '../../auth/auth.guard';
 import { DomainErrorFilter } from '../../../common/filters/domain-error.filter';
 import { Symbol } from '../../../shared/value-objects/symbol';
+import { QuarterlyGrowth } from '../domain/value-objects/quarterly-growth';
 import { FinancialReport } from '../domain/value-objects/financial-report';
 import { ComputeFinancialReportUseCase } from '../use-cases/compute-financial-report.use-case';
 import { FundamentalApiMapper } from './fundamental-api.mapper';
@@ -91,6 +92,44 @@ describe('FundamentalController', () => {
     expect(execute).toHaveBeenCalledWith({
       symbol: Symbol.of('AAPL'),
     });
+  });
+
+  it('carries the year-ago base onto each quarter', async () => {
+    execute.mockResolvedValue({
+      report: FinancialReport.of({
+        symbol: 'AAPL',
+        quarterlyGrowths: [
+          QuarterlyGrowth.of({
+            quarter: 'Q1',
+            year: '2024',
+            eps: 1,
+            revenue: 100,
+            epsGrowthPercent: 100,
+            revenueGrowthPercent: 100,
+            yearAgoEps: 0,
+            yearAgoRevenue: null,
+          }),
+        ],
+        annualGrowths: [],
+      }),
+    });
+
+    const response = await request(server())
+      .get('/fundamental/financial-report?symbol=AAPL')
+      .expect(200);
+
+    const [quarter] = (
+      response.body as {
+        report: {
+          quarterlyGrowths: {
+            yearAgoEps: number | null;
+            yearAgoRevenue: number | null;
+          }[];
+        };
+      }
+    ).report.quarterlyGrowths;
+    expect(quarter.yearAgoEps).toBe(0);
+    expect(quarter.yearAgoRevenue).toBeNull();
   });
 });
 

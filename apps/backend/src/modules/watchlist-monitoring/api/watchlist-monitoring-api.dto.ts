@@ -28,3 +28,12 @@ export interface DeactivateMonitoringApiResponseDto {
 export interface GetMonitoringStatusApiResponseDto {
   monitorings: MonitoringStatusApiDto[];
 }
+
+export interface RunGapScanApiResponseDto {
+  status: 'completed' | 'failed';
+  watchlists: number;
+  checkedTickers: number;
+  failedTickers: number;
+  failedWatchlists: number;
+  error?: string;
+}

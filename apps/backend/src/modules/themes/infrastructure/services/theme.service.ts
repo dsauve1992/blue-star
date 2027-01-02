@@ -99,10 +99,10 @@ export class ThemeServiceImpl implements ThemeService {
       );
       const pruned =
         await this.themeRepository.deleteThemesNotUpdatedSince(cutoff);
-      this.logger.log(`Pruned ${pruned} stale themes`);
+      this.logger.log(`Pruned ${pruned.length} stale themes`);
 
       this.logger.log('Theme extraction completed successfully');
-      return { refreshed, skipped };
+      return { refreshed, skipped, pruned };
     } catch (error) {
       this.logger.error(
         `Theme extraction failed: ${error instanceof Error ? error.message : 'Unknown error'}`,

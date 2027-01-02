@@ -1,6 +1,5 @@
 import type { Time } from "lightweight-charts";
-
-const MARKET_TIME_ZONE = "America/New_York";
+import { MARKET_TIME_ZONE } from "src/global/utils/market-clock";
 
 const clockFormat = new Intl.DateTimeFormat("en-GB", {
   timeZone: MARKET_TIME_ZONE,
@@ -28,7 +27,7 @@ const crosshairParts = new Intl.DateTimeFormat("en-US", {
   hourCycle: "h23",
 });
 
-const dailyParts = new Intl.DateTimeFormat(undefined, {
+const dailyParts = new Intl.DateTimeFormat("en-US", {
   timeZone: "UTC",
   day: "2-digit",
   month: "short",

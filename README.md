@@ -34,7 +34,7 @@ Behind the pages, the backend also provides:
 - **Market health.** A computed GOOD/WARNING/BAD status shown as a bar across the app.
 - **Themes.** Investment themes extracted from stocktitan.net by the Python `theme_extractor` and mapped to tickers.
 - **Stock classification.** Sector and industry-group classification per symbol, fetched on demand.
-- **Fundamentals.** Quarterly and annual EPS, revenue and ROE from SEC EDGAR; Financial Modeling Prep supplies company profiles.
+- **Fundamentals.** Quarterly and annual EPS, revenue and ROE from SEC EDGAR.
 - **Notifications.** Push alerts (startup, cron results, watchlist gaps) through ntfy.
 
 Most analyses run as weekday or weekly cron jobs (see the `*-cron.service.ts` files under `apps/backend/src/modules`). Authentication is Kinde (JWT) with a global guard; routes marked `@Public()` are open.
@@ -80,7 +80,7 @@ npm run db:up --workspace=backend
 npm run dev
 ```
 
-`npm run dev` applies migrations to the local Postgres container, then runs the backend (http://localhost:3000, prefix `/api`) and the frontend (http://localhost:5173). `npm run dev:backend` and `npm run dev:frontend` start one app each and do not touch the database. Stop Postgres with `npm run db:down --workspace=backend`.
+`npm run dev` applies migrations to the local Postgres container, then runs the backend (http://localhost:3000, prefix `/api`) and the frontend (http://localhost:5173). `npm run dev:backend` and `npm run dev:frontend` start one app each and do not start Postgres; the backend applies migrations on boot. Stop Postgres with `npm run db:down --workspace=backend`.
 
 A fresh database has no data: the analyses are produced by the cron jobs, so most pages stay empty until they have run. Set `CRON_ENABLED=false` or `NOTIFICATIONS_ENABLED=false` to turn the scheduled jobs or push notifications off.
 
@@ -91,7 +91,7 @@ Names only; see `apps/backend/.env.example`, `apps/frontend/.env.example` and `.
 | Scope                    | Variables                                                                          |
 | ------------------------ | ---------------------------------------------------------------------------------- |
 | Backend database         | `DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD`, `DB_DATABASE`, `DB_SSL`        |
-| Backend data providers   | `FINANCIAL_MODELING_PREP_API_KEY`, `SEC_EDGAR_CONTACT_EMAIL`                       |
+| Backend data providers   | `SEC_EDGAR_CONTACT_EMAIL`, `ANTHROPIC_API_KEY`                                     |
 | Backend notifications    | `NTFY_API_KEY`, `NTFY_BASE_URL`, `NOTIFICATIONS_ENABLED`                           |
 | Backend auth and serving | `KINDE_DOMAIN`, `KINDE_CLIENT_ID`, `PORT`, `FRONTEND_URL`, `CRON_ENABLED`          |
 | Frontend                 | `VITE_API_URL`, `VITE_KINDE_CLIENT_ID`, `VITE_KINDE_DOMAIN`, `VITE_KINDE_AUDIENCE` |
@@ -108,7 +108,7 @@ npm run build
 
 cd apps/backend
 npx jest src/path/to/file.spec.ts            # single test file
-npx jest --testPathPattern integration       # needs Docker (TestContainers)
+npx jest --testPathPatterns integration      # needs Docker (TestContainers)
 npm run migrate:create -- my-migration --sql-file
 npm run migrate:up
 ```

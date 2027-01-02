@@ -24,7 +24,7 @@ export class Ticker {
 
 Two factory patterns:
 - `Ticker.of(s)` — from existing value (validate)
-- `PositionId.new()` — generate new (calls `UuidGeneratorService.generate()`)
+- `WatchlistId.new()` — generate new (calls `UuidGeneratorService.generate()`)
 
 Use `import type` for interfaces used in decorators.
 
@@ -32,10 +32,10 @@ Use `import type` for interfaces used in decorators.
 
 Aggregate roots with business logic — never anemic. Private constructor, static factory.
 
-**Event-sourced entity** (Position pattern):
-- `Position.open(...)` — creates and validates initial state
-- `Position.fromEvents(id, userId, events[])` — reconstructs from event stream
-- Events: `BUY`, `SELL`, `STOP_LOSS` — validated chronologically
+Example: `Watchlist` (`modules/watchlist/domain/entities/watchlist.ts`).
+- `Watchlist.create({ userId, name })` — new aggregate with a fresh `WatchlistId`
+- `Watchlist.fromData({ id, userId, name, tickers, createdAt, updatedAt })` — rehydrates from persisted state
+- Behaviour lives on the entity (`rename`, `addTicker`, `removeTicker`); invalid transitions throw `StateError`
 
 ## Domain Errors
 
@@ -47,21 +47,19 @@ right status by the global filter (see below).
 |-------|------|------|
 | `InvariantError` | Invalid data, business rule violated | 400 |
 | `StateError` | Operation invalid for current entity state | 400 |
-| `ChronologyError` | Event timestamp out of order | 400 |
 | `AuthorizationError` | Caller authenticated but does not own / may not act on the resource | 403 |
 | `NotFoundError` | Requested resource does not exist | 404 |
 
 The shared base `DomainError`, plus the cross-cutting `AuthorizationError` and
 `NotFoundError`, live in **`src/common/errors`** (one identity app-wide). Module-specific
-errors (`InvariantError`, `StateError`, `ChronologyError`) live in each module's
+errors (`InvariantError`, `StateError`) live in each module's
 `domain/domain-errors.ts`, which **re-exports** the shared base and extends it:
 
 ```typescript
-// src/modules/position/domain/domain-errors.ts
+// src/modules/watchlist/domain/domain-errors.ts
 export { DomainError, AuthorizationError, NotFoundError } from '../../../common/errors';
 import { DomainError } from '../../../common/errors';
 
-export class ChronologyError extends DomainError {}
 export class StateError extends DomainError {}
 export class InvariantError extends DomainError {}
 ```
@@ -83,20 +81,20 @@ CQRS split — separate read and write interfaces:
 
 ```typescript
 // Write: throws if not found
-export interface PositionWriteRepository {
-  save(position: Position): Promise<void>;
-  getById(positionId: PositionId): Promise<Position>;  // throws NotFoundError
+export interface WatchlistWriteRepository {
+  save(watchlist: Watchlist): Promise<void>;
+  getById(watchlistId: WatchlistId): Promise<Watchlist>;  // throws NotFoundError
+  delete(watchlistId: WatchlistId): Promise<void>;
 }
 
 // Read: returns null if not found
-export interface PositionReadRepository {
-  findById(positionId: PositionId): Promise<Position | null>;
-  findByUserId(userId: UserId): Promise<Position[]>;
-  findAll(): Promise<Position[]>;
+export interface WatchlistReadRepository {
+  findById(watchlistId: WatchlistId): Promise<Watchlist | null>;
+  findByUserId(userId: UserId): Promise<Watchlist[]>;
 }
 ```
 
-Injected via string tokens: `@Inject(POSITION_WRITE_REPOSITORY)`. Tokens defined in `constants/tokens.ts`.
+Files: `domain/repositories/watchlist-{read,write}.repository.interface.ts`. Injected via string tokens: `@Inject(WATCHLIST_WRITE_REPOSITORY)`. Tokens defined in `constants/tokens.ts`.
 
 ## Use Cases
 
@@ -104,16 +102,16 @@ Single `execute(request, authContext)` method. Orchestrate domain operations —
 
 ```typescript
 @Injectable()
-export class OpenPositionUseCase {
+export class CreateWatchlistUseCase {
   constructor(
-    @Inject(POSITION_WRITE_REPOSITORY)
-    private readonly repo: PositionWriteRepository,
+    @Inject(WATCHLIST_WRITE_REPOSITORY)
+    private readonly repo: WatchlistWriteRepository,
   ) {}
 
-  async execute(request: OpenPositionRequestDto, authContext: AuthContext): Promise<OpenPositionResponseDto> {
-    const position = Position.open({ userId: authContext.userId, ...request });
-    await this.repo.save(position);
-    return { positionId: position.id };
+  async execute(request: CreateWatchlistRequestDto, authContext: AuthContext): Promise<CreateWatchlistResponseDto> {
+    const watchlist = Watchlist.create({ userId: authContext.userId, name: request.name });
+    await this.repo.save(watchlist);
+    return { watchlistId: watchlist.id };
   }
 }
 ```
@@ -161,35 +159,36 @@ Direct SQL with `pg` library via `DatabaseService`. No ORM.
 
 ```typescript
 @Injectable()
-export class PositionWriteRepository implements PositionWriteRepositoryInterface {
-  constructor(private readonly db: DatabaseService) {}
+export class WatchlistWriteRepository implements IWatchlistWriteRepository {
+  constructor(private readonly databaseService: DatabaseService) {}
 
-  async save(position: Position): Promise<void> {
-    await this.db.transaction(async (client) => {
-      await client.query('INSERT INTO positions ...', [...]);
-      await client.query('INSERT INTO position_events ...', [...]);
+  async save(watchlist: Watchlist): Promise<void> {
+    await this.databaseService.transaction(async (client) => {
+      await client.query('INSERT INTO watchlists ... ON CONFLICT (id) DO UPDATE ...', [...]);
+      await client.query('DELETE FROM watchlist_tickers WHERE watchlist_id = $1', [...]);
+      await client.query('INSERT INTO watchlist_tickers ...', [...]);
     });
   }
 }
 ```
 
-**Event sourcing tables:** `positions` (current state snapshot) + `position_events` (full event stream). Repository reconstructs entity via `Position.fromEvents()`.
+**Aggregate tables:** `watchlists` (root) + `watchlist_tickers` (children). The repository saves the whole aggregate in one transaction and rehydrates it with `Watchlist.fromData()`.
 
 ## NestJS Module Wiring
 
 ```typescript
 @Module({
   imports: [DatabaseModule],
-  controllers: [PositionController],
+  controllers: [WatchlistController],
   providers: [
-    { provide: POSITION_WRITE_REPOSITORY, useClass: PositionWriteRepository },
-    { provide: POSITION_READ_REPOSITORY, useClass: PositionReadRepository },
-    PositionApiMapper,
-    OpenPositionUseCase,
-    GetPositionsUseCase,
+    { provide: WATCHLIST_WRITE_REPOSITORY, useClass: WatchlistWriteRepository },
+    { provide: WATCHLIST_READ_REPOSITORY, useClass: WatchlistReadRepository },
+    WatchlistApiMapper,
+    CreateWatchlistUseCase,
+    ListWatchlistsUseCase,
   ],
 })
-export class PositionModule {}
+export class WatchlistModule {}
 ```
 
 ## Database Conventions

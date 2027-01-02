@@ -1,18 +1,45 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { Card } from "src/global/design-system";
-import { useTheme } from "src/global/design-system";
 import type { SectorRotationDataPoint } from "../api/sector-rotation.client";
 import { parseLocalDate } from "../utils/parse-local-date";
 import { formatDisplayDate } from "../utils/format-display-date";
+import {
+  lastPlottedDate,
+  orderSymbolsByQuadrant,
+} from "../utils/timeline-row-order";
 
 const QUADRANT_STYLES = [
-  { quadrant: "Leading", code: "Ld", color: "bg-green-500" },
-  { quadrant: "Weakening", code: "Wk", color: "bg-yellow-500" },
-  { quadrant: "Lagging", code: "Lg", color: "bg-red-500" },
-  { quadrant: "Improving", code: "Im", color: "bg-blue-500" },
+  {
+    quadrant: "Leading",
+    code: "Ld",
+    color: "bg-green-500/70 dark:bg-green-500/80",
+    text: "text-slate-900",
+  },
+  {
+    quadrant: "Weakening",
+    code: "Wk",
+    color: "bg-yellow-500/70 dark:bg-yellow-500/80",
+    text: "text-slate-900",
+  },
+  {
+    quadrant: "Lagging",
+    code: "Lg",
+    color: "bg-red-500/70 dark:bg-red-500/80",
+    text: "text-slate-900 dark:text-white",
+  },
+  {
+    quadrant: "Improving",
+    code: "Im",
+    color: "bg-blue-500/70 dark:bg-blue-500/80",
+    text: "text-slate-900 dark:text-white",
+  },
 ] as const;
 
-const UNKNOWN_QUADRANT_STYLE = { code: "?", color: "bg-gray-500" };
+const UNKNOWN_QUADRANT_STYLE = {
+  code: "?",
+  color: "bg-gray-500/70 dark:bg-gray-500/80",
+  text: "text-slate-900 dark:text-white",
+};
 
 const quadrantStyle = (quadrant: string) =>
   QUADRANT_STYLES.find((style) => style.quadrant === quadrant) ??
@@ -60,10 +87,9 @@ export function SectorRotationTimeline({
   windowStart,
   windowEnd,
 }: SectorRotationTimelineProps) {
-  const { theme } = useTheme();
-  const isDarkMode = theme === "dark";
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const [isScrolledSideways, setIsScrolledSideways] = useState(false);
+  const [revealedSymbol, setRevealedSymbol] = useState<string | null>(null);
   const stickyColumnShadow = isScrolledSideways
     ? STICKY_COLUMN_EDGE_SHADOW
     : "";
@@ -89,9 +115,10 @@ export function SectorRotationTimeline({
     return time >= windowStart.getTime() && time <= windowEnd.getTime();
   };
 
-  const sectorSymbols = Array.from(
-    new Set(dataPoints.map((p) => p.sectorSymbol)),
-  ).sort();
+  const sectorSymbols = orderSymbolsByQuadrant(
+    dataPoints,
+    lastPlottedDate(uniqueDates, isInWindow),
+  );
 
   return (
     <Card className="p-6">
@@ -108,6 +135,7 @@ export function SectorRotationTimeline({
               are plotted on the RRG
             </>
           )}
+          {" · sorted by quadrant in the last plotted week"}
         </p>
       </div>
       <div
@@ -122,7 +150,7 @@ export function SectorRotationTimeline({
             <thead>
               <tr>
                 <th
-                  className={`sticky left-0 z-10 bg-white dark:bg-slate-800 border-t border-b border-l border-r border-border p-2 text-left text-sm font-medium ${stickyColumnShadow}`}
+                  className={`sticky left-0 z-10 bg-white dark:bg-slate-800 border-t border-b border-l border-r border-border px-1 py-2 sm:px-2 text-left text-sm font-medium ${stickyColumnShadow}`}
                 >
                   Sector
                 </th>
@@ -158,12 +186,17 @@ export function SectorRotationTimeline({
               {sectorSymbols.map((symbol) => {
                 const isEnabled = enabledSectors.has(symbol);
                 const isLastEnabled = isEnabled && enabledSectors.size === 1;
+                const sectorName = sectorNames[symbol];
+                const fullLabel = sectorName
+                  ? `${sectorName} (${symbol})`
+                  : symbol;
+                const isRevealed = revealedSymbol === symbol;
                 return (
                   <tr key={symbol} className={!isEnabled ? "opacity-40" : ""}>
                     <td
-                      className={`sticky left-0 z-10 bg-white dark:bg-slate-800 border-b border-l border-r border-border p-2 text-sm font-medium ${stickyColumnShadow}`}
+                      className={`sticky left-0 z-10 bg-white dark:bg-slate-800 border-b border-l border-r border-border px-1 py-2 sm:px-2 text-sm font-medium ${stickyColumnShadow}`}
                     >
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-1.5 sm:gap-2">
                         <input
                           type="checkbox"
                           checked={isEnabled}
@@ -175,14 +208,37 @@ export function SectorRotationTimeline({
                               : undefined
                           }
                           className="w-4 h-4 cursor-pointer disabled:cursor-not-allowed"
-                          aria-label={`Toggle ${symbol} sector`}
+                          aria-label={`Toggle ${fullLabel}`}
                         />
-                        <span>
-                          {sectorNames[symbol]
-                            ? `${sectorNames[symbol]} (${symbol})`
-                            : symbol}
+                        <button
+                          type="button"
+                          aria-expanded={isRevealed}
+                          onClick={() =>
+                            setRevealedSymbol(isRevealed ? null : symbol)
+                          }
+                          className="-my-1.5 border-0 bg-transparent py-1.5 text-left sm:hidden"
+                        >
+                          {symbol}
+                        </button>
+                        <span
+                          title={fullLabel}
+                          className="hidden overflow-hidden whitespace-nowrap sm:flex sm:w-48 sm:shrink-0 sm:gap-2"
+                        >
+                          <span className="min-w-[3.25rem] shrink-0 font-semibold">
+                            {symbol}
+                          </span>
+                          {sectorName && (
+                            <span className="min-w-0 truncate font-normal">
+                              {sectorName}
+                            </span>
+                          )}
                         </span>
                       </div>
+                      {isRevealed && sectorName && (
+                        <span className="block w-0 min-w-full break-words hyphens-auto pt-1 text-xs sm:hidden">
+                          {sectorName}
+                        </span>
+                      )}
                     </td>
                     {uniqueDates.map((date) => {
                       const point = dataPoints.find(
@@ -193,10 +249,10 @@ export function SectorRotationTimeline({
                       return (
                         <td
                           key={`${symbol}-${date}`}
-                          className={`border-b border-r border-border p-1 text-center text-xs ${style.color} ${isDarkMode ? "opacity-80" : "opacity-70"}`}
-                          title={`${sectorNames[symbol] ? `${sectorNames[symbol]} (${symbol})` : symbol} - ${formatDisplayDate(parseLocalDate(date))}: ${quadrant}`}
+                          className={`border-b border-r border-border p-1 text-center text-xs ${style.color}`}
+                          title={`${fullLabel} - ${formatDisplayDate(parseLocalDate(date))}: ${quadrant}`}
                         >
-                          <span className="text-white font-bold">
+                          <span className={`${style.text} font-bold`}>
                             {style.code}
                           </span>
                         </td>
@@ -210,10 +266,10 @@ export function SectorRotationTimeline({
         </div>
       </div>
       <div className="mt-4 flex flex-wrap gap-4 text-sm">
-        {QUADRANT_STYLES.map(({ quadrant, code, color }) => (
+        {QUADRANT_STYLES.map(({ quadrant, code, color, text }) => (
           <div key={quadrant} className="flex items-center gap-2">
             <span
-              className={`inline-flex h-5 min-w-7 items-center justify-center rounded px-1 text-xs font-bold text-white ${color}`}
+              className={`inline-flex h-5 min-w-7 items-center justify-center rounded px-1 text-xs font-bold ${text} ${color}`}
             >
               {code}
             </span>

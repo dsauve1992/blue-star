@@ -18,7 +18,7 @@ describe('ThemeServiceImpl', () => {
       replaceThemeTickers: jest.fn().mockResolvedValue(undefined),
       findTickersByThemeId: jest.fn(),
       findThemesByTickers: jest.fn(),
-      deleteThemesNotUpdatedSince: jest.fn().mockResolvedValue(0),
+      deleteThemesNotUpdatedSince: jest.fn().mockResolvedValue([]),
     };
     extractor = { extractThemes: jest.fn() };
     service = new ThemeServiceImpl(
@@ -107,7 +107,7 @@ describe('ThemeServiceImpl', () => {
 
     const summary = await service.extractAndSaveThemes();
 
-    expect(summary).toEqual({ refreshed: 1, skipped: ['AI'] });
+    expect(summary).toEqual({ refreshed: 1, skipped: ['AI'], pruned: [] });
     expect(repository.replaceThemeTickers).toHaveBeenCalledTimes(1);
     const [themeId, tickers] = repository.replaceThemeTickers.mock.calls[0];
     expect(repository.saveTheme).toHaveBeenCalledTimes(1);
@@ -150,6 +150,17 @@ describe('ThemeServiceImpl', () => {
       'python failed',
     );
     expect(repository.replaceThemeTickers).not.toHaveBeenCalled();
+  });
+
+  it('reports the names of the pruned themes in the summary', async () => {
+    extractor.extractThemes.mockResolvedValue([
+      { theme: 'AI', tickers: ['nvda'] },
+    ] as never);
+    repository.deleteThemesNotUpdatedSince.mockResolvedValue(['Retired']);
+
+    const summary = await service.extractAndSaveThemes();
+
+    expect(summary.pruned).toEqual(['Retired']);
   });
 
   it('prunes themes not refreshed in the last 21 days', async () => {

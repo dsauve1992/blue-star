@@ -47,5 +47,4 @@ python main.py > themes.json
 
 - requests: HTTP library for fetching web pages
 - beautifulsoup4: HTML parsing library
-- lxml: Fast XML/HTML parser
 

@@ -19,10 +19,8 @@ function buildDailyPricePoints(
   closeAt: (index: number) => number = () => 95,
 ): PricePoint[] {
   const points: PricePoint[] = [];
-  const start = new Date(2020, 0, 1);
   for (let i = 0; i < sessions; i++) {
-    const date = new Date(start);
-    date.setDate(date.getDate() + i);
+    const date = new Date(Date.UTC(2020, 0, 1 + i));
     const override = overrides[i] ?? {};
     const close = closeAt(i);
     points.push(
@@ -95,6 +93,29 @@ describe('MarketBreadthAnalysisServiceImpl', () => {
     const [date, symbols] = repository.saveMembership.mock.calls[0];
     expect(date.toISOString()).toBe('2026-08-31');
     expect(symbols).toEqual(['AAPL', 'MSFT']);
+  });
+
+  it('labels a UTC-midnight bar with its own date', async () => {
+    const last = Date.UTC(2026, 11, 4);
+    const points = Array.from(
+      { length: REQUIRED_TRAILING_SESSIONS + 5 },
+      (_, i) =>
+        PricePoint.of(
+          new Date(last - (REQUIRED_TRAILING_SESSIONS + 4 - i) * 86_400_000),
+          95,
+          100,
+          90,
+          95,
+          1,
+        ),
+    );
+    getCachedHistoricalData.execute.mockResolvedValue({
+      historicalData: { pricePoints: points },
+    } as Awaited<ReturnType<GetCachedHistoricalDataUseCase['execute']>>);
+
+    const result = await service.runDaily();
+
+    expect(result.sessionsRecomputed.at(-1)).toBe('2026-12-04');
   });
 
   it('recomputes exactly 5 sessions and saves one aggregate per session', async () => {

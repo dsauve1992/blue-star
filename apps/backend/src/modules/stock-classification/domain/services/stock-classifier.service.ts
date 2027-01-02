@@ -8,3 +8,5 @@ export interface RawStockClassification {
 export interface StockClassifierService {
   classify(ticker: string): Promise<RawStockClassification>;
 }
+
+export const CLASSIFIABLE_TICKER = /^[A-Z0-9][A-Z0-9.-]{0,15}$/;

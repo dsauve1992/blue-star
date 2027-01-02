@@ -16,6 +16,7 @@ import {
   TrendingUp,
   Boxes,
   NotebookPen,
+  Flame,
 } from "lucide-react";
 
 const MAIN_NAV_BASE = [
@@ -25,6 +26,7 @@ const MAIN_NAV_BASE = [
   "/sector-rotation",
   "/industry-groups",
   "/journal",
+  "/potent-scan",
 ] as const;
 
 const PATH_ICON: Record<string, React.ComponentType<{ className?: string }>> = {
@@ -35,6 +37,7 @@ const PATH_ICON: Record<string, React.ComponentType<{ className?: string }>> = {
   "/sector-rotation": PieChart,
   "/industry-groups": Boxes,
   "/journal": NotebookPen,
+  "/potent-scan": Flame,
   "/settings": Settings,
   "/profile": User,
 };

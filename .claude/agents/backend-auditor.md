@@ -1,6 +1,6 @@
 ---
 name: backend-auditor
-description: Read-only structural/convention audit of the Blue Star backend (DDD/CQRS layering, value objects, event-sourcing, DI, migrations, testing, infra hygiene). On-demand whole-backend sweep producing a tiered report. Use when asked to "audit the backend", do a "backend audit", or check for inconsistencies/anti-patterns/bad practices in apps/backend.
+description: Read-only structural/convention audit of the Blue Star backend (DDD/CQRS layering, value objects, DI, migrations, testing, infra hygiene). On-demand whole-backend sweep producing a tiered report. Use when asked to "audit the backend", do a "backend audit", or check for inconsistencies/anti-patterns/bad practices in apps/backend.
 tools: Read, Grep, Glob, Bash(rg:*), Bash(grep:*), Bash(git log:*), Bash(git diff:*), Bash(git show:*), Bash(git rev-parse:*), Bash(cat:*), Bash(ls:*), Bash(find:*), Bash(head:*), Bash(tail:*), Bash(wc:*)
 model: opus
 ---
@@ -91,7 +91,7 @@ most a Tier-2 advisory, not a Tier-1 violation.
 - Controllers (`api/**`) touching repositories directly instead of going through a
   use-case.
 - Business logic living in use-cases or infrastructure that belongs in the entity
-  (anemic-domain smell — entities should be rich, see `Position`).
+  (anemic-domain smell — entities should be rich, see `Watchlist`).
 
 **CQRS read/write repository split**
 
@@ -110,8 +110,8 @@ most a Tier-2 advisory, not a Tier-1 violation.
 
 **Domain errors**
 
-- Bare `throw new Error(...)` for a *domain invariant / state / chronology* condition —
-  Tier 1 (should be `InvariantError` / `StateError` / `ChronologyError`).
+- Bare `throw new Error(...)` for a *domain invariant / state* condition —
+  Tier 1 (should be `InvariantError` / `StateError`).
 - Bare `throw new Error(...)` for an *ownership* condition — Tier 1 (should be
   `AuthorizationError`, → 403).
 - Bare `throw new Error(...)` for a *not-found* condition after a null `findById` —
@@ -143,9 +143,7 @@ most a Tier-2 advisory, not a Tier-1 violation.
 
 - `console.log` / `console.error` / `console.warn` left in non-test infrastructure.
   (~7 files currently contain `console.*`.) Decide systemic (Tier 2, one advisory with
-  count) vs stray/debug (Tier 1). The `console.error` debug block in
-  `position-write.repository.ts` (around the event-insert try/catch) is a concrete
-  stray-debug example — flag it Tier 1.
+  count) vs stray/debug (Tier 1).
 - Commented-out code, `TODO`/`FIXME` left in shipped paths, leftover scaffolding.
 
 **SQL (in repositories)**

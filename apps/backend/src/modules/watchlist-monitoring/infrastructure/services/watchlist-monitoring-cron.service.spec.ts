@@ -352,6 +352,7 @@ describe('WatchlistMonitoringCronService — breakout alerting', () => {
     'findAllActiveByType'
   >;
   let findWatchlistTickers: jest.Mocked<FindWatchlistTickersUseCase>;
+  let cronJobNotificationService: { notifyJobError: jest.Mock };
 
   const watchlistId = WatchlistId.of('11111111-1111-1111-1111-111111111111');
   const aapl = WatchlistTicker.of('AAPL');
@@ -375,6 +376,9 @@ describe('WatchlistMonitoringCronService — breakout alerting', () => {
       findAllActiveByType: jest
         .fn()
         .mockResolvedValue([{ watchlistId } as never]),
+    };
+    cronJobNotificationService = {
+      notifyJobError: jest.fn().mockResolvedValue(undefined),
     };
     findWatchlistTickers = {
       execute: jest.fn().mockResolvedValue({
@@ -407,7 +411,7 @@ describe('WatchlistMonitoringCronService — breakout alerting', () => {
         { provide: NOTIFICATION_SERVICE, useValue: notificationService },
         {
           provide: CronJobNotificationService,
-          useValue: { notifyJobError: jest.fn().mockResolvedValue(undefined) },
+          useValue: cronJobNotificationService,
         },
       ],
     }).compile();
@@ -477,5 +481,121 @@ describe('WatchlistMonitoringCronService — breakout alerting', () => {
       getMarketDateKey(),
       MonitoringType.BREAKOUT,
     );
+    expect(cronJobNotificationService.notifyJobError).not.toHaveBeenCalled();
+  });
+
+  describe('failure push', () => {
+    it('pushes one failure when every ticker fails', async () => {
+      breakoutDetectionService.detect.mockRejectedValue(
+        new Error('yahoo down'),
+      );
+
+      await service.monitorBreakouts();
+
+      expect(cronJobNotificationService.notifyJobError).toHaveBeenCalledTimes(
+        1,
+      );
+      const [options, error] = cronJobNotificationService.notifyJobError.mock
+        .calls[0] as [unknown, Error];
+      expect(options).toEqual(expect.objectContaining({ jobType: 'breakout' }));
+      expect(error.message).toBe('2 of 2 breakout checks failed: yahoo down');
+    });
+
+    it('pushes the error when the whole job fails', async () => {
+      const dbError = new Error('db unavailable');
+      monitoringReadRepository.findAllActiveByType.mockRejectedValue(dbError);
+      jest.spyOn(Logger.prototype, 'error').mockImplementation();
+
+      await service.monitorBreakouts();
+
+      expect(cronJobNotificationService.notifyJobError).toHaveBeenCalledTimes(
+        1,
+      );
+      expect(cronJobNotificationService.notifyJobError).toHaveBeenCalledWith(
+        expect.objectContaining({ jobType: 'breakout' }),
+        dbError,
+      );
+    });
+
+    it('pushes one failure when every watchlist fails to load', async () => {
+      findWatchlistTickers.execute.mockRejectedValue(new Error('db down'));
+      jest.spyOn(Logger.prototype, 'error').mockImplementation();
+
+      await service.monitorBreakouts();
+
+      expect(cronJobNotificationService.notifyJobError).toHaveBeenCalledTimes(
+        1,
+      );
+    });
+
+    it('does not push again while the failure persists', async () => {
+      breakoutDetectionService.detect.mockRejectedValue(
+        new Error('yahoo down'),
+      );
+
+      await service.monitorBreakouts();
+      await service.monitorBreakouts();
+
+      expect(cronJobNotificationService.notifyJobError).toHaveBeenCalledTimes(
+        1,
+      );
+    });
+
+    it('pushes again after a healthy run in between', async () => {
+      breakoutDetectionService.detect.mockRejectedValueOnce(new Error('down'));
+      breakoutDetectionService.detect.mockRejectedValueOnce(new Error('down'));
+
+      await service.monitorBreakouts();
+      await service.monitorBreakouts();
+      breakoutDetectionService.detect.mockRejectedValueOnce(new Error('down'));
+      breakoutDetectionService.detect.mockRejectedValueOnce(new Error('down'));
+      await service.monitorBreakouts();
+
+      expect(cronJobNotificationService.notifyJobError).toHaveBeenCalledTimes(
+        2,
+      );
+    });
+
+    it('re-arms after a run with no active monitorings', async () => {
+      breakoutDetectionService.detect.mockRejectedValue(
+        new Error('yahoo down'),
+      );
+
+      await service.monitorBreakouts();
+      monitoringReadRepository.findAllActiveByType.mockResolvedValueOnce([]);
+      await service.monitorBreakouts();
+      await service.monitorBreakouts();
+
+      expect(cronJobNotificationService.notifyJobError).toHaveBeenCalledTimes(
+        2,
+      );
+    });
+
+    it('does not push when one ticker fails and another succeeds', async () => {
+      breakoutDetectionService.detect
+        .mockRejectedValueOnce(new Error('yahoo down'))
+        .mockResolvedValueOnce({ ticker: msft, detected: true });
+
+      await service.monitorBreakouts();
+
+      expect(notificationService.send).toHaveBeenCalledTimes(1);
+      expect(alertLogRepository.recordAlert).toHaveBeenCalledWith(
+        'MSFT',
+        getMarketDateKey(),
+        MonitoringType.BREAKOUT,
+      );
+      expect(cronJobNotificationService.notifyJobError).not.toHaveBeenCalled();
+    });
+
+    it('does not push outside market hours', async () => {
+      jest.spyOn(marketTime, 'isWithinMarketHours').mockReturnValue(false);
+      monitoringReadRepository.findAllActiveByType.mockRejectedValue(
+        new Error('db down'),
+      );
+
+      await service.monitorBreakouts();
+
+      expect(cronJobNotificationService.notifyJobError).not.toHaveBeenCalled();
+    });
   });
 });

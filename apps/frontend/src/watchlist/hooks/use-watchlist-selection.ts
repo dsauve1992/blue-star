@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
 import type { ListWatchlistsResponse } from "../api/watchlist.client";
 
 interface UseWatchlistSelectionParams {
@@ -9,7 +9,18 @@ export function useWatchlistSelection({ data }: UseWatchlistSelectionParams) {
   const [selectedWatchlistId, setSelectedWatchlistId] = useState<string | null>(
     null,
   );
-  const [selectedTicker, setSelectedTicker] = useState<string | null>(null);
+  const [selectedTicker, setSelectedTickerState] = useState<string | null>(
+    null,
+  );
+  const [pending, setPending] = useState<{
+    watchlistId: string;
+    ticker: string;
+  } | null>(null);
+
+  const setSelectedTicker = useCallback((ticker: string | null) => {
+    setPending(null);
+    setSelectedTickerState(ticker);
+  }, []);
 
   const selectedWatchlist = data?.watchlists.find(
     (w) => w.id === selectedWatchlistId,
@@ -34,18 +45,35 @@ export function useWatchlistSelection({ data }: UseWatchlistSelectionParams) {
   useEffect(() => {
     if (selectedWatchlist && tickers.length > 0) {
       if (!selectedTicker || !tickers.includes(selectedTicker)) {
-        setSelectedTicker(tickers[0]);
+        setSelectedTickerState(tickers[0]);
       }
     } else {
-      setSelectedTicker(null);
+      setSelectedTickerState(null);
     }
   }, [selectedWatchlist, tickers, selectedTicker]);
+
+  useEffect(() => {
+    if (!pending) return;
+    if (pending.watchlistId !== selectedWatchlistId) {
+      setPending(null);
+    } else if (tickers.includes(pending.ticker)) {
+      setSelectedTickerState(pending.ticker);
+      setPending(null);
+    }
+  }, [pending, selectedWatchlistId, tickers]);
+
+  const selectTickerWhenListed = useCallback(
+    (watchlistId: string, ticker: string) =>
+      setPending({ watchlistId, ticker }),
+    [],
+  );
 
   return {
     selectedWatchlistId,
     setSelectedWatchlistId,
     selectedTicker,
     setSelectedTicker,
+    selectTickerWhenListed,
     selectedWatchlist,
     tickers,
   };

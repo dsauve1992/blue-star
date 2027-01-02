@@ -292,7 +292,7 @@ describe('QueryMarketBreadthUseCase', () => {
 
   describe('equal-weight benchmark', () => {
     const pricePoint = (date: string, close: number) => ({
-      date: new Date(date.replace(/-/g, '/')),
+      date: new Date(`${date}T00:00:00Z`),
       close,
       open: close,
       high: close,
@@ -326,6 +326,24 @@ describe('QueryMarketBreadthUseCase', () => {
         110 * (2 / 11) + 100 * (9 / 11),
         5,
       );
+    });
+
+    it('joins the RSP close of the same session', async () => {
+      repository.getRecentAggregates.mockResolvedValue([
+        makeAggregate('2026-12-04', 0, 0),
+      ]);
+      getCachedHistoricalData.execute.mockResolvedValue({
+        historicalData: {
+          pricePoints: [
+            pricePoint('2026-12-03', 50),
+            pricePoint('2026-12-04', 60),
+          ],
+        } as unknown as HistoricalData,
+      });
+
+      const response = await useCase.execute(1);
+
+      expect(response.sessions[0].equalWeightClose).toBe(60);
     });
 
     it('leaves benchmark fields null for sessions RSP has no candle for', async () => {

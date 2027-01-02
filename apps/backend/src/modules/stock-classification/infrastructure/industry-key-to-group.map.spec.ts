@@ -2,34 +2,7 @@ import {
   INDUSTRY_KEY_TO_GROUP,
   mapIndustryKeyToGroup,
 } from './industry-key-to-group.map';
-
-const GICS_INDUSTRY_GROUPS = [
-  'Energy',
-  'Materials',
-  'Capital Goods',
-  'Commercial & Professional Services',
-  'Transportation',
-  'Automobiles & Components',
-  'Consumer Durables & Apparel',
-  'Consumer Services',
-  'Consumer Discretionary Distribution & Retail',
-  'Consumer Staples Distribution & Retail',
-  'Food, Beverage & Tobacco',
-  'Household & Personal Products',
-  'Health Care Equipment & Services',
-  'Pharmaceuticals, Biotechnology & Life Sciences',
-  'Banks',
-  'Financial Services',
-  'Insurance',
-  'Software & Services',
-  'Technology Hardware & Equipment',
-  'Semiconductors & Semiconductor Equipment',
-  'Telecommunication Services',
-  'Media & Entertainment',
-  'Utilities',
-  'Equity Real Estate Investment Trusts (REITs)',
-  'Real Estate Management & Development',
-];
+import { GICS_INDUSTRY_GROUPS } from '../domain/value-objects/gics-industry-group';
 
 describe('mapIndustryKeyToGroup', () => {
   it('maps coking-coal to Materials', () => {
@@ -53,7 +26,8 @@ describe('mapIndustryKeyToGroup', () => {
     expect(GICS_INDUSTRY_GROUPS).toHaveLength(25);
     expect(
       Object.entries(INDUSTRY_KEY_TO_GROUP).filter(
-        ([, group]) => !GICS_INDUSTRY_GROUPS.includes(group),
+        ([, group]) =>
+          !(GICS_INDUSTRY_GROUPS as readonly string[]).includes(group),
       ),
     ).toEqual([]);
   });

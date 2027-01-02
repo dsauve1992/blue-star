@@ -60,7 +60,7 @@ Ready when the log shows `Nest application successfully started` (~30–45s cold
 ## One app at a time
 
 ```bash
-npm run dev:backend    # does NOT run migrate
+npm run dev:backend    # skips the predev migrate:up, but the backend still migrates on boot
 npm run dev:frontend
 ```
 

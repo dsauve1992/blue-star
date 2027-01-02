@@ -25,7 +25,6 @@ Strategic DDD rules for the backend. Tactical patterns (value objects, entities,
 ## Aggregates and persistence
 
 - One aggregate, one repository interface in the domain layer, one implementation in infrastructure. State changes go through the aggregate, not around it.
-- Positions are event-sourced (`positions` + `position_events`). Other modules use plain tables and do not read position tables directly.
 
 ## Boundary behaviour
 

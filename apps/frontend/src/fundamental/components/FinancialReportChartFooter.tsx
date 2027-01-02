@@ -63,6 +63,25 @@ function formatEps(eps: number): string {
   return `${eps < 0 ? "-" : ""}$${Math.abs(eps).toFixed(2)}`;
 }
 
+function getEpsCellStyle(
+  eps: number,
+  growth: number | null,
+  defaultGrowthClassName: string,
+): Pick<GrowthCell, "growthClassName" | "growthTitle" | "valueClassName"> {
+  if (eps >= 0) return { growthClassName: defaultGrowthClassName };
+  if (growth !== null && growth > 0) {
+    return {
+      growthClassName: "text-slate-400",
+      growthTitle: `Still a loss: ${formatEps(eps)}`,
+      valueClassName: "text-red-400",
+    };
+  }
+  return {
+    growthClassName: defaultGrowthClassName,
+    valueClassName: "text-red-400",
+  };
+}
+
 function formatRatio(value: number | null): string {
   if (value === null) return "N/A";
   return `${roundToTenth(value)}%`;
@@ -71,6 +90,22 @@ function formatRatio(value: number | null): string {
 function formatQuarterLabel(quarter: string, year: string): string {
   const shortYear = year.length >= 2 ? year.slice(-2) : year;
   return `${quarter} '${shortYear}`;
+}
+
+function getZeroBaseStyle(
+  quarter: QuarterlyGrowthApiDto,
+  metric: "eps" | "revenue",
+  growth: number | null,
+): Pick<GrowthCell, "growthClassName" | "growthLabel" | "growthTitle"> | null {
+  if (growth === null || growth === 0) return null;
+  const yearAgoValue =
+    metric === "eps" ? quarter.yearAgoEps : quarter.yearAgoRevenue;
+  if (yearAgoValue !== 0) return null;
+  return {
+    growthClassName: "text-slate-400",
+    growthLabel: "n/m",
+    growthTitle: `No year-ago base: ${formatNumber(0)} in ${formatQuarterLabel(quarter.quarter, String(Number(quarter.year) - 1))}`,
+  };
 }
 
 const SCROLL_FADE_WIDTH_PX = 32;
@@ -200,7 +235,12 @@ function QuarterlyGrowthTable({
           label: "EPS",
           cells: visible.map((q) => ({
             growth: q.epsGrowthPercent,
-            growthClassName: getGrowthColor(q.epsGrowthPercent),
+            ...getEpsCellStyle(
+              q.eps,
+              q.epsGrowthPercent,
+              getGrowthColor(q.epsGrowthPercent),
+            ),
+            ...getZeroBaseStyle(q, "eps", q.epsGrowthPercent),
             value: formatEps(q.eps),
           })),
         },
@@ -209,6 +249,7 @@ function QuarterlyGrowthTable({
           cells: visible.map((q) => ({
             growth: q.revenueGrowthPercent,
             growthClassName: getGrowthColor(q.revenueGrowthPercent),
+            ...getZeroBaseStyle(q, "revenue", q.revenueGrowthPercent),
             value: formatNumber(q.revenue),
           })),
         },
@@ -250,9 +291,13 @@ function AnnualGrowthTable({ years }: { years: AnnualGrowthApiDto[] }) {
           label: "EPS",
           cells: years.map((y) => ({
             growth: y.epsGrowthPercent,
-            growthClassName: getThresholdColor(
+            ...getEpsCellStyle(
+              y.eps,
               y.epsGrowthPercent,
-              ANNUAL_EPS_GROWTH_TARGET_PERCENT,
+              getThresholdColor(
+                y.epsGrowthPercent,
+                ANNUAL_EPS_GROWTH_TARGET_PERCENT,
+              ),
             ),
             value: formatEps(y.eps),
           })),
@@ -276,7 +321,10 @@ function AnnualGrowthTable({ years }: { years: AnnualGrowthApiDto[] }) {
 interface GrowthCell {
   growth: number | null;
   growthClassName: string;
+  growthTitle?: string;
+  growthLabel?: string;
   value?: string;
+  valueClassName?: string;
   unsigned?: boolean;
 }
 
@@ -331,13 +379,19 @@ function GrowthTable({
                   key={columns[index].key}
                   className="px-1 md:px-2 py-1 text-right whitespace-nowrap"
                 >
-                  <span className={`font-semibold ${cell.growthClassName}`}>
-                    {cell.unsigned
-                      ? formatRatio(cell.growth)
-                      : formatPercent(cell.growth)}
+                  <span
+                    title={cell.growthTitle}
+                    className={`font-semibold ${cell.growthClassName}`}
+                  >
+                    {cell.growthLabel ??
+                      (cell.unsigned
+                        ? formatRatio(cell.growth)
+                        : formatPercent(cell.growth))}
                   </span>
                   {cell.value && (
-                    <span className="block md:inline ml-0 md:ml-1.5 text-[10px] text-slate-500">
+                    <span
+                      className={`block md:inline ml-0 md:ml-1.5 text-[10px] ${cell.valueClassName ?? "text-slate-500"}`}
+                    >
                       {cell.value}
                     </span>
                   )}

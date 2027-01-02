@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { useLocation } from "react-router";
+import { matchPath, useLocation } from "react-router";
 import { routes } from "./routes.config";
 
 const APP_NAME = "Blue Star";
@@ -10,7 +10,8 @@ export function useDocumentTitle() {
 
   useEffect(() => {
     const label =
-      routes.find((route) => route.path === pathname)?.label ?? NOT_FOUND_LABEL;
+      routes.find((route) => matchPath(route.path, pathname))?.label ??
+      NOT_FOUND_LABEL;
     document.title = `${label} · ${APP_NAME}`;
   }, [pathname]);
 }

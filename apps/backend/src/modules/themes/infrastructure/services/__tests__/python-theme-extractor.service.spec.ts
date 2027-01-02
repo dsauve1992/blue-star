@@ -53,7 +53,12 @@ describe('PythonThemeExtractorService', () => {
   it('parses the JSON on stdout and does not warn on stderr progress lines', async () => {
     succeedWith(
       '[{"theme":"AI","tickers":["NVDA","AMD"]}]',
-      'Found 12 candidates\nProcessing AI',
+      [
+        '🔍 Fetching themes from stocktitan.net...',
+        '✅ Found 1 themes',
+        '📊 Processing theme 1/1: AI...',
+        '   ✅ Found 1 tickers',
+      ].join('\n'),
     );
 
     await expect(service.extractThemes()).resolves.toEqual([
@@ -76,6 +81,60 @@ describe('PythonThemeExtractorService', () => {
     await service.extractThemes();
 
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('rate limited'));
+  });
+
+  it('warns the per-theme error and rate-limit lines but not the progress lines', async () => {
+    succeedWith(
+      '[{"theme":"AI","tickers":["NVDA"]},{"theme":"Nuclear","tickers":[]}]',
+      [
+        '🔍 Fetching themes from stocktitan.net...',
+        '✅ Found 2 themes',
+        '📊 Processing theme 1/2: AI...',
+        '   ✅ Found 1 tickers',
+        '📊 Processing theme 2/2: Nuclear...',
+        '   ⏳ Rate limited, waiting 10s before retry 1/4...',
+        '   ❌ Error extracting tickers for Nuclear: Failed to fetch https://www.stocktitan.net/stocks/themes/nuclear: 403 Client Error: Forbidden',
+      ].join('\n'),
+    );
+
+    await service.extractThemes();
+
+    expect(warn).toHaveBeenCalledTimes(1);
+    const [message] = warn.mock.calls[0] as [string];
+    expect(message).toContain('Error extracting tickers for Nuclear');
+    expect(message).toContain('Rate limited');
+    expect(message).not.toContain('Found 2 themes');
+    expect(message).not.toContain('Processing theme');
+  });
+
+  it('warns a 404 error line that embeds "Not Found"', async () => {
+    succeedWith(
+      '[{"theme":"Nuclear","tickers":[]}]',
+      '   ❌ Error extracting tickers for Nuclear: Failed to fetch https://www.stocktitan.net/stocks/themes/nuclear: 404 Client Error: Not Found for url: https://www.stocktitan.net/stocks/themes/nuclear',
+    );
+
+    await service.extractThemes();
+
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('Error extracting tickers for Nuclear'),
+    );
+  });
+
+  it('warns the error line of a theme named Foundry but not its progress line', async () => {
+    succeedWith(
+      '[{"theme":"Foundry","tickers":[]}]',
+      [
+        '📊 Processing theme 1/1: Foundry...',
+        '   ❌ Error extracting tickers for Foundry: boom',
+      ].join('\n'),
+    );
+
+    await service.extractThemes();
+
+    expect(warn).toHaveBeenCalledTimes(1);
+    const [message] = warn.mock.calls[0] as [string];
+    expect(message).toContain('Error extracting tickers for Foundry');
+    expect(message).not.toContain('Processing theme');
   });
 
   it('extracts the JSON array from surrounding stdout text', async () => {

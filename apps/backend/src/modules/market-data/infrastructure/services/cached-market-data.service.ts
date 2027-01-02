@@ -18,6 +18,7 @@ import {
 import { DateRange } from '../../../../shared/value-objects/date-range';
 import { PricePoint } from '../../domain/value-objects/price-point';
 import { Symbol } from '../../../../shared/value-objects/symbol';
+import { lastClosedSessionDate } from '../../../../shared/utils/market-clock';
 
 const MAX_END_GAP_DAYS = 1;
 
@@ -74,10 +75,14 @@ export class CachedMarketDataService implements MarketDataService {
         );
         fetchedPricePoints = historicalData.pricePoints;
 
-        if (fetchedPricePoints.length > 0) {
+        const pricePointsToCache = this.closedSessionsOnly(
+          fetchedPricePoints,
+          interval,
+        );
+        if (pricePointsToCache.length > 0) {
           await this.cacheRepository.savePricePoints(
             symbol,
-            fetchedPricePoints,
+            pricePointsToCache,
             interval,
           );
         }
@@ -118,6 +123,19 @@ export class CachedMarketDataService implements MarketDataService {
     };
   }
 
+  private closedSessionsOnly(
+    pricePoints: PricePoint[],
+    interval: '1d' | '1wk' | '1mo',
+  ): PricePoint[] {
+    if (interval !== '1d') {
+      return pricePoints;
+    }
+    const lastClosedDate = lastClosedSessionDate(new Date());
+    return pricePoints.filter(
+      (point) => point.date.toISOString().slice(0, 10) <= lastClosedDate,
+    );
+  }
+
   private isCacheComplete(
     cachedPricePoints: PricePoint[],
     dateRange: DateRange,
@@ -132,10 +150,12 @@ export class CachedMarketDataService implements MarketDataService {
     );
     const earliestCachedDate = sortedCache[0].date;
     const latestCachedDate = sortedCache[sortedCache.length - 1].date;
-    const startDateTime = dateRange.startDate.getTime();
     const endDateTime = dateRange.endDate.getTime();
 
-    if (earliestCachedDate.getTime() > startDateTime) {
+    if (
+      earliestCachedDate.getTime() >
+      this.firstPossibleBarTime(dateRange.startDate, interval)
+    ) {
       return false;
     }
 
@@ -149,6 +169,13 @@ export class CachedMarketDataService implements MarketDataService {
       return false;
     }
 
+    if (interval === '1d') {
+      return (
+        latestCachedDate.toISOString().split('T')[0] >=
+        lastClosedSessionDate(dateRange.endDate)
+      );
+    }
+
     const latestCacheTime = latestCachedDate.getTime();
     if (latestCacheTime < endDateTime) {
       const daysGap = Math.floor(
@@ -160,6 +187,25 @@ export class CachedMarketDataService implements MarketDataService {
     }
 
     return true;
+  }
+
+  private firstPossibleBarTime(
+    start: Date,
+    interval: '1d' | '1wk' | '1mo',
+  ): number {
+    const year = start.getUTCFullYear();
+    const month = start.getUTCMonth();
+    const day = start.getUTCDate();
+
+    if (interval === '1wk') {
+      return Date.UTC(year, month, day + 6);
+    }
+    if (interval === '1mo') {
+      return Date.UTC(year, day === 1 ? month : month + 1, 1);
+    }
+    const weekday = start.getUTCDay();
+    const daysToMonday = weekday === 6 ? 2 : weekday === 0 ? 1 : 0;
+    return Date.UTC(year, month, day + daysToMonday);
   }
 
   private maxStalenessDaysFor(interval: '1d' | '1wk' | '1mo'): number {

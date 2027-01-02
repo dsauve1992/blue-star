@@ -9,8 +9,6 @@ import {
   type NotificationService,
 } from './modules/notification/notification.module';
 
-const MAX_MESSAGE_LENGTH = 4000;
-
 @Injectable()
 export class StartupService implements OnModuleInit {
   constructor(
@@ -48,7 +46,7 @@ export class StartupService implements OnModuleInit {
             }
           : {
               topic: NotificationTopic.of('blue-star-backend'),
-              message: NotificationMessage.of(truncate(migrationFailure)),
+              message: NotificationMessage.truncating(migrationFailure),
               title: NotificationTitle.of(
                 'Blue Star Backend Started — migrations FAILED',
               ),
@@ -62,10 +60,4 @@ export class StartupService implements OnModuleInit {
       // Don't throw here - notification failure shouldn't prevent startup
     }
   }
-}
-
-function truncate(message: string): string {
-  return message.length > MAX_MESSAGE_LENGTH
-    ? `${message.slice(0, MAX_MESSAGE_LENGTH - 1)}…`
-    : message;
 }

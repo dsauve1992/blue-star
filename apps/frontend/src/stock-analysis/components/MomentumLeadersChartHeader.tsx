@@ -2,8 +2,14 @@ import { useState, useEffect } from "react";
 import { TrendingUp } from "lucide-react";
 import { Badge } from "src/global/design-system";
 import type { MomentumLeader } from "../api/momentum-leaders.client";
-import type { Watchlist } from "src/watchlist/api/watchlist.client";
 import { AddToWatchlistButton } from "src/watchlist/components/AddToWatchlistButton";
+import { useLatestSectorStatus } from "src/sector-rotation/hooks/use-latest-sector-status";
+import {
+  getIndustryGroupQuadrant,
+  INDUSTRY_GROUP_UNIVERSE_ID,
+} from "src/sector-rotation/utils/industry-group-utils";
+import { getQuadrantColor } from "src/sector-rotation/utils/sector-utils";
+import { useStockClassification } from "src/stock-classification/hooks/use-stock-classification";
 
 function extractSymbol(ticker: string): string {
   const parts = ticker.split(":");
@@ -17,28 +23,24 @@ function getTickerLogoUrl(symbol: string): string {
 interface MomentumLeadersChartHeaderProps {
   selectedTicker: string | null;
   selectedLeader: MomentumLeader | undefined;
-  watchlists: Watchlist[];
-  onToggleWatchlist: (
-    watchlistId: string,
-    isInWatchlist: boolean,
-  ) => Promise<void>;
-  onCreateWatchlist: (name: string) => Promise<void>;
-  isAddingToWatchlist: boolean;
-  isRemovingFromWatchlist: boolean;
-  isCreatingWatchlist: boolean;
 }
 
 export function MomentumLeadersChartHeader({
   selectedTicker,
   selectedLeader,
-  watchlists,
-  onToggleWatchlist,
-  onCreateWatchlist,
-  isAddingToWatchlist,
-  isRemovingFromWatchlist,
-  isCreatingWatchlist,
 }: MomentumLeadersChartHeaderProps) {
   const [logoFailed, setLogoFailed] = useState(false);
+  const { data: industryGroupStatusData } = useLatestSectorStatus(
+    INDUSTRY_GROUP_UNIVERSE_ID,
+  );
+  const { data: classificationData } = useStockClassification(
+    selectedLeader?.symbol ?? null,
+  );
+  const industryGroup = selectedLeader?.industryGroup ?? null;
+  const quadrant =
+    industryGroup && industryGroupStatusData?.sectors
+      ? getIndustryGroupQuadrant(industryGroup, industryGroupStatusData.sectors)
+      : null;
 
   // Reset logo failure when ticker changes
   useEffect(() => {
@@ -71,6 +73,31 @@ export function MomentumLeadersChartHeader({
                 </h2>
               </div>
             </div>
+            {classificationData?.sector && (
+              <span className="text-xs text-slate-400">
+                {classificationData.sector}
+                {classificationData.industry && (
+                  <span className="text-slate-500">
+                    {" "}
+                    · {classificationData.industry}
+                  </span>
+                )}
+              </span>
+            )}
+            {industryGroup && (
+              <span className="inline-flex items-center gap-1.5">
+                <span className="text-xs text-slate-400">
+                  Group: <span className="text-slate-300">{industryGroup}</span>
+                </span>
+                {quadrant && (
+                  <span
+                    className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium border ${getQuadrantColor(quadrant)}`}
+                  >
+                    {quadrant}
+                  </span>
+                )}
+              </span>
+            )}
             {selectedLeader?.consolidatingDaily && (
               <Badge
                 variant="default"
@@ -121,17 +148,7 @@ export function MomentumLeadersChartHeader({
       </div>
 
       <div className="flex shrink-0 items-center gap-2">
-        {selectedTicker && (
-          <AddToWatchlistButton
-            ticker={selectedTicker}
-            watchlists={watchlists}
-            onToggleWatchlist={onToggleWatchlist}
-            onCreateWatchlist={onCreateWatchlist}
-            isAddingToWatchlist={isAddingToWatchlist}
-            isRemovingFromWatchlist={isRemovingFromWatchlist}
-            isCreatingWatchlist={isCreatingWatchlist}
-          />
-        )}
+        {selectedTicker && <AddToWatchlistButton ticker={selectedTicker} />}
       </div>
     </header>
   );

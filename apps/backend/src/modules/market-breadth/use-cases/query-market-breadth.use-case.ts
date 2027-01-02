@@ -144,7 +144,7 @@ export class QueryMarketBreadthUseCase {
       });
       const candles = pricePoints
         .map((p) => ({
-          date: BreadthDate.of(p.date).toISOString(),
+          date: BreadthDate.ofBarDate(p.date).toISOString(),
           close: p.close,
         }))
         .sort((a, b) => a.date.localeCompare(b.date));

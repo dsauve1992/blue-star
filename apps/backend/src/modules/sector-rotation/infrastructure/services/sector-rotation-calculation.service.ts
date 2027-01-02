@@ -65,11 +65,9 @@ export class SectorRotationCalculationServiceImpl
       requiredLookbackWeeks,
     );
 
-    const fetchedMemberData = await this.fetchMemberData(
-      universe.members,
-      extendedDateRange,
-    );
-    const memberData = this.filterMembersWithSufficientData(
+    const { memberData: fetchedMemberData, skippedMembers: failedMembers } =
+      await this.fetchMemberData(universe.members, extendedDateRange);
+    const { memberData, sparseMembers } = this.filterMembersWithSufficientData(
       fetchedMemberData,
       requiredLookbackWeeks,
     );
@@ -118,6 +116,7 @@ export class SectorRotationCalculationServiceImpl
       dateRange.endDate,
       outputDataPoints,
       memberData.map((md) => md.member.symbol),
+      [...failedMembers, ...sparseMembers],
     );
   }
 
@@ -147,18 +146,20 @@ export class SectorRotationCalculationServiceImpl
   private filterMembersWithSufficientData(
     memberData: MemberWeeklyData[],
     requiredLookbackWeeks: number,
-  ): MemberWeeklyData[] {
+  ): { memberData: MemberWeeklyData[]; sparseMembers: string[] } {
     if (memberData.length === 0) {
       throw new Error('No sector data available after fetching');
     }
 
     const minRequiredPoints = requiredLookbackWeeks + MIN_DATA_POINTS_REQUIRED;
     const usable: MemberWeeklyData[] = [];
+    const sparseMembers: string[] = [];
     for (const md of memberData) {
       if (md.prices.length < minRequiredPoints) {
         this.logger.warn(
           `Skipping ${md.member.symbol} (${md.member.name}): only ${md.prices.length} weekly bars, need ${minRequiredPoints}`,
         );
+        sparseMembers.push(md.member.symbol);
         continue;
       }
       usable.push(md);
@@ -170,7 +171,7 @@ export class SectorRotationCalculationServiceImpl
       );
     }
 
-    return usable;
+    return { memberData: usable, sparseMembers };
   }
 
   private validateBenchmark(benchmark: Map<number, number>): void {
@@ -190,7 +191,7 @@ export class SectorRotationCalculationServiceImpl
   private async fetchMemberData(
     members: ReadonlyArray<RotationMember>,
     dateRange: DateRange,
-  ): Promise<MemberWeeklyData[]> {
+  ): Promise<{ memberData: MemberWeeklyData[]; skippedMembers: string[] }> {
     const fetchPromises = members.map((member) =>
       this.fetchSingleMember(member, dateRange),
     );
@@ -198,6 +199,7 @@ export class SectorRotationCalculationServiceImpl
     const results = await Promise.allSettled(fetchPromises);
     const memberData: MemberWeeklyData[] = [];
     const errors: string[] = [];
+    const skippedMembers: string[] = [];
 
     for (let i = 0; i < results.length; i++) {
       const result = results[i];
@@ -208,6 +210,7 @@ export class SectorRotationCalculationServiceImpl
       } else {
         const errorMessage = `Failed to fetch data for sector ${member.symbol}: ${result.reason || 'Unknown error'}`;
         errors.push(errorMessage);
+        skippedMembers.push(member.symbol);
         console.warn(errorMessage);
       }
     }
@@ -224,7 +227,7 @@ export class SectorRotationCalculationServiceImpl
       );
     }
 
-    return memberData;
+    return { memberData, skippedMembers };
   }
 
   private async fetchSingleMember(

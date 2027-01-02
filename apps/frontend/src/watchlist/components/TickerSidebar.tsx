@@ -1,10 +1,18 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 import { Bookmark, ChevronUp, ChevronDown } from "lucide-react";
 import { LoadingSpinner } from "src/global/design-system";
 import { Alert, AlertDescription } from "src/global/design-system";
 import { TickerListItem } from "./TickerListItem";
 import { TickerSearchCombobox } from "./TickerSearchCombobox";
 import { useRsRatings } from "src/rs-rating/hooks/use-rs-ratings";
+
+const US_EXCHANGES = new Set(["NASDAQ", "NYSE", "AMEX", "CBOE", "OTC"]);
+
+function toRsSymbol(ticker: string): string | null {
+  const [first, second] = ticker.split(":");
+  if (second === undefined) return first;
+  return US_EXCHANGES.has(first) ? second : null;
+}
 
 interface WatchlistOption {
   id: string;
@@ -45,10 +53,10 @@ export function TickerSidebar({
   listContainerRef,
 }: TickerSidebarProps) {
   const rsSymbols = useMemo(
-    () => tickers.map((t) => {
-      const parts = t.split(":");
-      return parts.length > 1 ? parts[1] : parts[0];
-    }),
+    () =>
+      tickers
+        .map(toRsSymbol)
+        .filter((symbol): symbol is string => symbol !== null),
     [tickers],
   );
 
@@ -95,6 +103,25 @@ export function TickerSidebar({
     },
     [onTickerSelect, tickerRefs, listContainerRef],
   );
+
+  const selectedSymbol = selectedTicker ? toRsSymbol(selectedTicker) : null;
+  const selectedRowHasRsLine =
+    selectedSymbol != null &&
+    (rsRatingMap.has(selectedSymbol) ||
+      industryGroupRsMap.get(selectedSymbol)?.rsRating != null);
+
+  useEffect(() => {
+    const row = selectedTicker && tickerRefs.current.get(selectedTicker);
+    const list = listContainerRef.current;
+    if (!row || !list) return;
+    const rowRect = row.getBoundingClientRect();
+    const listRect = list.getBoundingClientRect();
+    const overflow =
+      rowRect.top < listRect.top
+        ? rowRect.top - listRect.top
+        : Math.max(rowRect.bottom - listRect.bottom, 0);
+    if (overflow !== 0) list.scrollBy({ top: overflow, behavior: "smooth" });
+  }, [selectedTicker, selectedRowHasRsLine, tickerRefs, listContainerRef]);
 
   const navigateTicker = (direction: "up" | "down") => {
     if (tickers.length === 0) return;
@@ -168,36 +195,30 @@ export function TickerSidebar({
 
         {!isLoading &&
           !error &&
-          tickers.map((ticker) => (
-            <div
-              key={ticker}
-              ref={(el) => setTickerRef(ticker, el)}
-            >
-              <TickerListItem
-                ticker={ticker}
-                isSelected={selectedTicker === ticker}
-                rsRating={rsRatingMap.get(
-                  ticker.includes(":") ? ticker.split(":")[1] : ticker,
-                )}
-                industryGroupRsRating={
-                  industryGroupRsMap.get(
-                    ticker.includes(":") ? ticker.split(":")[1] : ticker,
-                  )?.rsRating ?? null
-                }
-                industryGroup={
-                  industryGroupRsMap.get(
-                    ticker.includes(":") ? ticker.split(":")[1] : ticker,
-                  )?.industryGroup ?? null
-                }
-                sourceWatchlistId={sourceWatchlistId}
-                otherWatchlists={otherWatchlists}
-                onSelect={handleTickerSelect}
-                onRemove={onRemoveTicker}
-                onMoveTicker={onMoveTicker}
-                onCopyTicker={onCopyTicker}
-              />
-            </div>
-          ))}
+          tickers.map((ticker) => {
+            const rsSymbol = toRsSymbol(ticker);
+            const industryGroupRs =
+              rsSymbol === null ? undefined : industryGroupRsMap.get(rsSymbol);
+            return (
+              <div key={ticker} ref={(el) => setTickerRef(ticker, el)}>
+                <TickerListItem
+                  ticker={ticker}
+                  isSelected={selectedTicker === ticker}
+                  rsRating={
+                    rsSymbol === null ? undefined : rsRatingMap.get(rsSymbol)
+                  }
+                  industryGroupRsRating={industryGroupRs?.rsRating ?? null}
+                  industryGroup={industryGroupRs?.industryGroup ?? null}
+                  sourceWatchlistId={sourceWatchlistId}
+                  otherWatchlists={otherWatchlists}
+                  onSelect={handleTickerSelect}
+                  onRemove={onRemoveTicker}
+                  onMoveTicker={onMoveTicker}
+                  onCopyTicker={onCopyTicker}
+                />
+              </div>
+            );
+          })}
       </div>
 
       {/* Compact Navigation Footer */}

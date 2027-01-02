@@ -15,14 +15,23 @@ import {
   type LeaderGroupBy,
 } from "../hooks/use-leader-groups";
 import { leaderTickerFullName } from "../api/momentum-leaders.client";
-import { useConsolidationKeyboardNavigation } from "../hooks/use-consolidation-keyboard-navigation";
+import { useChartGridKeyboardNavigation } from "src/global/hooks/use-chart-grid-keyboard-navigation";
 import { useLatestSectorStatus } from "src/sector-rotation/hooks/use-latest-sector-status";
 import { INDUSTRY_GROUP_UNIVERSE_ID } from "src/sector-rotation/utils/industry-group-utils";
 import { LeadersToolbar } from "../components/LeadersToolbar";
 import { LeadersWorkspace } from "../components/LeadersWorkspace";
+import { isLeaderScanStale } from "../utils/leader-scan-staleness";
 
 export default function MomentumLeaders() {
-  const { data, isLoading, isFetching, error, refetch } = useMomentumLeaders();
+  const {
+    data,
+    isLoading,
+    isFetching,
+    error,
+    refetch,
+    dataUpdatedAt,
+    errorUpdatedAt,
+  } = useMomentumLeaders();
   const runScan = useRunMomentumLeaders();
   const { data: industryGroupStatusData } = useLatestSectorStatus(
     INDUSTRY_GROUP_UNIVERSE_ID,
@@ -39,7 +48,6 @@ export default function MomentumLeaders() {
   const { groups, orderedLeaders } = useLeaderGroups(
     sortedLeaders,
     groupBy,
-    rsBySymbol,
     industryGroupStatuses,
   );
   const { selectedTicker, setSelectedTicker } = useLeaderSelection(
@@ -50,13 +58,19 @@ export default function MomentumLeaders() {
     () => groups.map((group) => group.leaders.map(leaderTickerFullName)),
     [groups],
   );
-  useConsolidationKeyboardNavigation({
+  useChartGridKeyboardNavigation({
     tickerGroups,
     selectedTicker,
     onTickerChange: setSelectedTicker,
   });
 
   const hasData = (data?.count ?? 0) > 0;
+  const isScanStale = data?.scanDate
+    ? isLeaderScanStale(
+        data.scanDate,
+        new Date(Math.max(dataUpdatedAt, errorUpdatedAt)),
+      )
+    : false;
 
   return (
     <PageContainer fullWidth noPadding>
@@ -68,6 +82,7 @@ export default function MomentumLeaders() {
           sortKey={sortKey}
           onSortChange={setSortKey}
           isRefreshing={isFetching}
+          isScanStale={isScanStale}
           onRefresh={() => refetch()}
         />
 

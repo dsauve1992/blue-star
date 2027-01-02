@@ -23,6 +23,13 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v7
 
+      - name: Node version matches .tool-versions
+        run: |
+          want=$(awk '$1=="nodejs"{print $2}' .tool-versions)
+          froms=$(grep -H '^FROM node:' apps/*/Dockerfile || true)
+          bad=$(echo "$froms" | grep -v "FROM node:${want}-" || true)
+          [ -n "$froms" ] && [ -z "$bad" ] || { echo "::error::Dockerfile node missing or differs from .tool-versions ($want)"; echo "$bad"; exit 1; }
+
       - name: Setup dependencies
         uses: ./.github/actions/setup-deps
 
@@ -118,8 +125,36 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v7
 
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
       - name: Build frontend image
-        run: docker build -f apps/frontend/Dockerfile -t blue-star-frontend:ci .
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: apps/frontend/Dockerfile
+          tags: blue-star-frontend:ci
+          load: true
+          push: false
+          cache-from: type=gha,scope=frontend-image
+          cache-to: type=gha,mode=max,scope=frontend-image
+
+      - name: Boot frontend and check routing and cache headers
+        run: |
+          docker run -d --name frontend -p 8080:80 blue-star-frontend:ci
+          trap 'docker logs frontend' ERR
+          for i in $(seq 1 15); do curl -sf http://127.0.0.1:8080/ >/dev/null && break; sleep 1; done
+          docker exec frontend nginx -t
+          curl -sfD - -o /dev/null http://127.0.0.1:8080/ | grep -i '^cache-control: no-cache'
+          curl -sfD - -o /dev/null http://127.0.0.1:8080/positions/some-id | grep -i '^cache-control: no-cache'
+          asset=$(docker exec frontend sh -c 'ls /usr/share/nginx/html/assets/*.js | head -1 | xargs basename')
+          curl -sfD - -o /dev/null "http://127.0.0.1:8080/assets/$asset" | grep -i 'immutable'
+          vendor=$(docker exec frontend sh -c 'ls /usr/share/nginx/html/assets/vendor-*.js | head -1 | xargs basename')
+          docker exec frontend test -f "/usr/share/nginx/html/assets/$vendor.gz"
+          gz_size=$(docker exec frontend stat -c %s "/usr/share/nginx/html/assets/$vendor.gz")
+          headers=$(curl -sfD - -o /dev/null -H 'Accept-Encoding: gzip' "http://127.0.0.1:8080/assets/$vendor" | tr -d '\r')
+          echo "$headers" | grep -i '^content-encoding: gzip'
+          echo "$headers" | grep -i "^content-length: $gz_size\$"
 
   backend-image-smoke:
     name: Backend Image Smoke
@@ -148,12 +183,17 @@ jobs:
       - name: Build backend image
         run: docker build -f apps/backend/Dockerfile -t blue-star-backend:ci .
 
+      - name: Run screener tests in the prod image
+        run: |
+          docker run --rm --user root -w /app/apps/screener --entrypoint sh blue-star-backend:ci \
+            -c "pip3 install -q --break-system-packages --root-user-action=ignore pytest==9.0.3 && python3 -m pytest -q"
+
       - name: Boot backend and wait for health
         run: |
           docker run -d --name backend --network host \
             -e NODE_ENV=production -e DB_HOST=localhost -e DB_PORT=5432 \
             -e DB_USERNAME=postgres -e DB_PASSWORD=postgres -e DB_DATABASE=blue_star_smoke -e DB_SSL=false \
-            -e SEC_EDGAR_CONTACT_EMAIL=ci@example.com -e FINANCIAL_MODELING_PREP_API_KEY=ci-dummy \
+            -e SEC_EDGAR_CONTACT_EMAIL=ci@example.com \
             -e NTFY_BASE_URL=http://127.0.0.1:9 \
             blue-star-backend:ci
           for i in $(seq 1 60); do
@@ -166,8 +206,15 @@ jobs:
 
       - name: Assert spawned Python scripts import
         run: |
-          docker exec -w /app/apps/screener backend python3 -c "import main, classifier, rs_rating_service, momentum_leaders_service"
+          docker exec -w /app/apps/screener backend python3 -c "import main, classifier, rs_rating_service, momentum_leaders_service, potent_scan_service, potent_headlines_service"
           docker exec -w /app/apps/theme_extractor backend python3 -c "import main"
+
+      - name: Assert backend logs are plain
+        run: |
+          logs=$(docker logs backend 2>&1)
+          grep -q '\[Nest\]' <<<"$logs" || { echo "no Nest log lines"; exit 1; }
+          ! LC_ALL=C grep -q "$(printf '\033')" <<<"$logs" || { echo "ANSI codes in logs"; exit 1; }
+          ! grep -q 'venv not found' <<<"$logs" || { echo "venv warn present"; exit 1; }
 
       - name: Assert every migration ran
         run: |

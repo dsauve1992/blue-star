@@ -16,7 +16,7 @@ import {
   SECTOR_ROTATION_DATA_WRITE_REPOSITORY,
 } from '../../constants/tokens';
 import { RRG_PARAMETERS } from '../../constants/rrg-parameters';
-import { WeekUtils } from '../utils/week-utils';
+import { lastClosedWeekEndDate } from '../../../../shared/utils/market-clock';
 
 @Injectable()
 export class SectorRotationPersistenceServiceImpl
@@ -31,8 +31,10 @@ export class SectorRotationPersistenceServiceImpl
     private readonly writeRepository: SectorRotationDataWriteRepository,
   ) {}
 
-  async initializeLast52Weeks(universe: RotationUniverse): Promise<void> {
-    const endDate = WeekUtils.getMostRecentFriday(new Date());
+  async initializeLast52Weeks(universe: RotationUniverse): Promise<string[]> {
+    const endDate = new Date(
+      `${lastClosedWeekEndDate(new Date())}T00:00:00.000Z`,
+    );
     const startDate = new Date(endDate);
     startDate.setDate(startDate.getDate() - 52 * 7);
 
@@ -49,23 +51,55 @@ export class SectorRotationPersistenceServiceImpl
     );
 
     await this.writeRepository.saveMany(universe.id, result.dataPoints);
+    return result.skippedMembers;
   }
 
-  async computeAndSaveIncremental(universe: RotationUniverse): Promise<void> {
-    const latestDate = await this.readRepository.findLatestDate(universe.id);
-
-    if (!latestDate) {
-      await this.initializeLast52Weeks(universe);
-      return;
-    }
-
-    const lastFriday = WeekUtils.getMostRecentFriday(new Date());
-    const daysSinceLatest = Math.floor(
-      (lastFriday.getTime() - latestDate.getTime()) / (1000 * 60 * 60 * 24),
+  async computeAndSaveIncremental(
+    universe: RotationUniverse,
+  ): Promise<string[]> {
+    const latestBySymbol = new Map(
+      await Promise.all(
+        universe.members.map(
+          async (member) =>
+            [
+              member.symbol,
+              await this.readRepository.findLatestDateBySector(
+                universe.id,
+                member.symbol,
+              ),
+            ] as const,
+        ),
+      ),
+    );
+    const memberLatestDates = [...latestBySymbol.values()].filter(
+      (date): date is Date => date !== null,
     );
 
-    if (daysSinceLatest < 5) {
-      return;
+    if (memberLatestDates.length === 0) {
+      return this.initializeLast52Weeks(universe);
+    }
+
+    const lastFriday = new Date(
+      `${lastClosedWeekEndDate(new Date())}T00:00:00.000Z`,
+    );
+    const earliestBaseline = new Date(lastFriday);
+    earliestBaseline.setDate(earliestBaseline.getDate() - 52 * 7);
+    const baseline = new Date(
+      Math.max(
+        Math.min(
+          ...[...latestBySymbol.values()].map((date) =>
+            (date ?? earliestBaseline).getTime(),
+          ),
+        ),
+        earliestBaseline.getTime(),
+      ),
+    );
+    const daysSinceBaseline = Math.floor(
+      (lastFriday.getTime() - baseline.getTime()) / (1000 * 60 * 60 * 24),
+    );
+
+    if (daysSinceBaseline < 5) {
+      return [];
     }
 
     const requiredLookbackWeeks = Math.max(
@@ -74,7 +108,7 @@ export class SectorRotationPersistenceServiceImpl
       RRG_PARAMETERS.RS_SMOOTHING_PERIOD,
     );
 
-    const computeStartDate = new Date(latestDate);
+    const computeStartDate = new Date(baseline);
     computeStartDate.setDate(
       computeStartDate.getDate() - requiredLookbackWeeks * 7,
     );
@@ -93,13 +127,16 @@ export class SectorRotationPersistenceServiceImpl
       params,
     );
 
-    const newDataPoints = result.dataPoints.filter(
-      (point) => point.date > latestDate,
-    );
+    const newDataPoints = result.dataPoints.filter((point) => {
+      const latest = latestBySymbol.get(point.sectorSymbol);
+      return latest !== undefined && (latest === null || point.date > latest);
+    });
 
     if (newDataPoints.length > 0) {
       await this.writeRepository.saveMany(universe.id, newDataPoints);
     }
+
+    return result.skippedMembers;
   }
 
   async getOrCompute(
@@ -107,7 +144,9 @@ export class SectorRotationPersistenceServiceImpl
     dateRange: DateRange,
   ): Promise<SectorRotationResult> {
     const memberSymbols = universe.members.map((m) => m.symbol);
-    const lastFriday = WeekUtils.getMostRecentFriday(new Date());
+    const lastFriday = new Date(
+      `${lastClosedWeekEndDate(new Date())}T00:00:00.000Z`,
+    );
     const cappedEndDate =
       dateRange.endDate > lastFriday ? lastFriday : dateRange.endDate;
 

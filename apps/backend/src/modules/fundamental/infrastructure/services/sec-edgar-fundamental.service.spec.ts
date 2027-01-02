@@ -355,6 +355,104 @@ describe('SecEdgarFundamentalService', () => {
     expect(await fetchQuarters()).toEqual([]);
   });
 
+  it('should relabel a period whose fiscal year the filer left stale', async () => {
+    mockSec(
+      epsFacts([
+        ['2025-06-01', '2025-08-31', 1.01, '2025-09-10', 2026, 'Q1'],
+        ['2025-09-01', '2025-11-30', 2.1, '2025-12-11', 2026, 'Q2'],
+        ['2025-12-01', '2026-02-28', 1.27, '2026-03-11', 2026, 'Q3'],
+        ['2025-06-01', '2026-05-31', 5.83, '2026-06-22', 2026, 'FY'],
+        ['2026-06-01', '2026-08-31', 1.56, '2026-09-11', 2026, 'Q1'],
+        ['2025-06-01', '2025-08-31', 1.01, '2026-09-11', 2026, 'Q1'],
+      ]),
+    );
+
+    const quarters = await fetchQuarters();
+
+    expect(quarters.map((q) => q.label)).toEqual([
+      'Q1 2027',
+      'Q4 2026',
+      'Q3 2026',
+      'Q2 2026',
+      'Q1 2026',
+    ]);
+    expect(quarters.map((q) => q.eps)).toEqual([
+      1.56,
+      expect.closeTo(1.45),
+      1.27,
+      2.1,
+      1.01,
+    ]);
+  });
+
+  it('should not move a stale period onto a label a later period holds', async () => {
+    mockSec(
+      epsFacts([
+        ['2024-04-27', '2024-07-26', 1.17, '2024-08-29', 2025, 'Q1'],
+        ['2025-04-26', '2025-07-25', 1.15, '2025-08-28', 2025, 'Q1'],
+        ['2026-05-02', '2026-07-31', 1.88, '2026-09-03', 2026, 'Q1'],
+      ]),
+    );
+
+    const quarters = await fetchQuarters();
+
+    expect(quarters.map((q) => [q.label, q.eps])).toEqual([
+      ['Q1 2026', 1.88],
+      ['Q1 2025', 1.15],
+    ]);
+  });
+
+  it('should not push later periods up behind an old tag that collides', async () => {
+    mockSec(
+      epsFacts([
+        ['2015-08-01', '2015-10-31', 0.4, '2015-11-24', 2016, 'Q3'],
+        ['2016-08-01', '2016-10-29', 0.5, '2016-11-23', 2016, 'Q3'],
+        ['2017-07-30', '2017-10-28', 0.6, '2017-11-21', 2017, 'Q3'],
+      ]),
+    );
+
+    const quarters = await fetchQuarters();
+
+    expect(quarters.map((q) => [q.label, q.eps])).toEqual([
+      ['Q3 2017', 0.6],
+      ['Q3 2016', 0.5],
+    ]);
+  });
+
+  it('should not derive a fourth quarter from an annual period that ends before the first three', async () => {
+    mockSec(
+      epsFacts([
+        ['2023-01-29', '2024-02-03', 2.92, '2024-03-26', 2024, 'FY'],
+        ['2024-02-04', '2025-02-01', 3.23, '2025-03-25', 2025, 'FY'],
+        ['2025-02-02', '2026-01-31', 3.89, '2026-03-24', 2025, 'FY'],
+        ['2026-02-01', '2026-05-02', 0.92, '2026-06-05', 2026, 'Q1'],
+        ['2026-05-03', '2026-08-01', 1.42, '2026-09-04', 2026, 'Q2'],
+        ['2026-08-02', '2026-10-31', 0.6, '2026-12-09', 2026, 'Q3'],
+      ]),
+    );
+
+    const quarters = await fetchQuarters();
+
+    expect(quarters.map((q) => q.label)).toEqual([
+      'Q3 2026',
+      'Q2 2026',
+      'Q1 2026',
+    ]);
+  });
+
+  it('should keep labels of colliding periods less than half a year apart', async () => {
+    mockSec(
+      epsFacts([
+        ['2025-06-01', '2025-08-31', 1.01, '2025-09-10', 2026, 'Q1'],
+        ['2025-09-01', '2025-11-30', 2.1, '2025-12-11', 2026, 'Q1'],
+      ]),
+    );
+
+    const quarters = await fetchQuarters();
+
+    expect(quarters.map((q) => q.label)).toEqual(['Q1 2026']);
+  });
+
   describe('annual financials', () => {
     interface AnnualFilingInput {
       fiscalYear: number;
@@ -448,6 +546,42 @@ describe('SecEdgarFundamentalService', () => {
       ]);
     });
 
+    it('should relabel a fiscal year the filer left stale', async () => {
+      mockSec(
+        epsFacts([
+          ['2024-02-01', '2025-01-31', 6.36, '2025-03-05', 2025, 'FY'],
+          ['2025-02-01', '2026-01-31', 7.8, '2026-03-02', 2025, 'FY'],
+          ['2024-02-01', '2025-01-31', 6.36, '2026-03-02', 2025, 'FY'],
+        ]),
+      );
+
+      const years = await fetchYears();
+
+      expect(years.map((y) => [y.fiscalYear, y.eps, y.comparableEps])).toEqual([
+        ['2026', 7.8, { current: 7.8, previous: 6.36 }],
+        ['2025', 6.36, null],
+      ]);
+    });
+
+    it('should not let a quarter tagged FY shift the fiscal year it shares a tag with', async () => {
+      mockSec(
+        epsFacts([
+          ['2023-05-01', '2024-04-30', 0.59, '2024-06-14', 2024, 'FY'],
+          ['2024-05-01', '2024-07-31', -0.48, '2024-08-30', 2025, 'FY'],
+          ['2024-05-01', '2025-04-30', -1.04, '2025-06-13', 2025, 'FY'],
+          ['2025-05-01', '2026-04-30', 3.43, '2026-06-12', 2026, 'FY'],
+        ]),
+      );
+
+      const years = await fetchYears();
+
+      expect(years.map((y) => [y.fiscalYear, y.eps])).toEqual([
+        ['2026', 3.43],
+        ['2025', -1.04],
+        ['2024', 0.59],
+      ]);
+    });
+
     it('should pair EPS from the same filing so a stock split does not mix share bases', async () => {
       mockSec(
         annualFacts([
@@ -464,6 +598,33 @@ describe('SecEdgarFundamentalService', () => {
         ['2023', { current: 20, previous: 40 }],
         ['2022', null],
       ]);
+    });
+
+    it('should restate annual EPS filed before a stock split onto the post-split share base', async () => {
+      mockSec(
+        annualFacts([
+          { fiscalYear: 2021, eps: { 2020: 31.1, 2021: 33.44 } },
+          { fiscalYear: 2022, eps: { 2020: 31.1, 2021: 33.44, 2022: 38.47 } },
+          { fiscalYear: 2023, eps: { 2021: 33.44, 2022: 38.47, 2023: 40.66 } },
+          {
+            fiscalYear: 2024,
+            eps: { 2022: 2.5647, 2023: 2.7107, 2024: 2.97 },
+          },
+        ]),
+      );
+
+      const years = await fetchYears(4);
+
+      expect(years.map((y) => y.fiscalYear)).toEqual([
+        '2024',
+        '2023',
+        '2022',
+        '2021',
+      ]);
+      expect(years[0].eps).toBeCloseTo(2.97);
+      expect(years[1].eps).toBeCloseTo(2.711);
+      expect(years[2].eps).toBeCloseTo(2.565);
+      expect(years[3].eps).toBeCloseTo(2.229);
     });
 
     it('should only pair a fiscal year with the one immediately before it', async () => {
@@ -553,6 +714,85 @@ describe('SecEdgarFundamentalService', () => {
       (url as string).endsWith('company_tickers.json'),
     );
     expect(tickerCalls).toHaveLength(2);
+  });
+
+  describe('company_tickers.json refresh', () => {
+    const TTL_MS = 24 * 60 * 60 * 1000;
+    let tickers: Record<string, { cik_str: number; ticker: string }>;
+    let failTickers: boolean;
+
+    beforeEach(() => {
+      jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'] });
+      jest.setSystemTime(new Date('2026-01-01T00:00:00Z'));
+      tickers = { 0: { cik_str: 1425205, ticker: 'TEST' } };
+      failTickers = false;
+      fetchMock = jest.fn((url: string) => {
+        if (!url.endsWith('company_tickers.json')) {
+          return Promise.resolve({
+            ok: true,
+            status: 200,
+            json: () => Promise.resolve(companyFacts(calendarYear2024)),
+          });
+        }
+        return failTickers
+          ? Promise.reject(new Error('timed out'))
+          : Promise.resolve({
+              ok: true,
+              status: 200,
+              json: () => Promise.resolve(tickers),
+            });
+      });
+      global.fetch = fetchMock as unknown as typeof fetch;
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    const tickerCalls = () =>
+      fetchMock.mock.calls.filter(([url]) =>
+        (url as string).endsWith('company_tickers.json'),
+      ).length;
+
+    it('should resolve a ticker SEC added after the map expired', async () => {
+      expect(await fetchQuarters('NEW')).toEqual([]);
+
+      tickers[1] = { cik_str: 7, ticker: 'NEW' };
+      jest.setSystemTime(Date.now() + TTL_MS + 1);
+
+      expect(await fetchQuarters('NEW')).not.toHaveLength(0);
+      expect(tickerCalls()).toBe(2);
+    });
+
+    it('should reuse the map within 24 hours', async () => {
+      await fetchQuarters();
+      jest.setSystemTime(Date.now() + TTL_MS - 1);
+      await fetchQuarters();
+
+      expect(tickerCalls()).toBe(1);
+    });
+
+    it('should keep serving the previous map when an expired refresh fails', async () => {
+      await fetchQuarters();
+      jest.setSystemTime(Date.now() + TTL_MS + 1);
+      failTickers = true;
+
+      await expect(fetchQuarters()).resolves.not.toHaveLength(0);
+      failTickers = false;
+      await expect(fetchQuarters()).resolves.not.toHaveLength(0);
+
+      expect(tickerCalls()).toBe(3);
+    });
+
+    it('should share one refresh between concurrent requests after expiry', async () => {
+      tickers[1] = { cik_str: 7, ticker: 'OTHER' };
+      await fetchQuarters();
+      jest.setSystemTime(Date.now() + TTL_MS + 1);
+
+      await Promise.all([fetchQuarters('TEST'), fetchQuarters('OTHER')]);
+
+      expect(tickerCalls()).toBe(2);
+    });
   });
 
   describe('stock splits', () => {

@@ -1,4 +1,5 @@
 import { GetOrFetchStockClassificationUseCase } from './get-or-fetch-stock-classification.use-case';
+import { InvariantError } from '../domain/domain-errors';
 import { StockClassification } from '../domain/entities/stock-classification.entity';
 import type { StockClassificationRepository } from '../domain/repositories/stock-classification.repository.interface';
 import type {
@@ -44,6 +45,26 @@ describe('GetOrFetchStockClassificationUseCase', () => {
     } as unknown as jest.Mocked<StockClassificationRepository>;
     classifier = { classify: jest.fn() };
     useCase = new GetOrFetchStockClassificationUseCase(repository, classifier);
+  });
+
+  it.each(['^GSPC', 'NYSE:CIEN'])(
+    'rejects %s with an InvariantError before touching the repository or classifier',
+    async (ticker) => {
+      await expect(useCase.execute(ticker)).rejects.toBeInstanceOf(
+        InvariantError,
+      );
+      expect(repository.findByTicker).not.toHaveBeenCalled();
+      expect(classifier.classify).not.toHaveBeenCalled();
+    },
+  );
+
+  it('passes a leading-digit ticker to the classifier', async () => {
+    repository.findByTicker.mockResolvedValue(null);
+    classifierReturns({});
+
+    await useCase.execute('0700.hk');
+
+    expect(classifier.classify).toHaveBeenCalledWith('0700.HK');
   });
 
   it('returns a cached row with a group without calling the classifier', async () => {
@@ -135,6 +156,42 @@ describe('GetOrFetchStockClassificationUseCase', () => {
     expect(result.industryKey).toBe('not-a-real-industry');
     expect(result.industryGroup).toBeNull();
     expect(repository.save).toHaveBeenCalledWith(result);
+  });
+
+  describe('when the classifier fails', () => {
+    const failure = new Error('yfinance down');
+
+    beforeEach(() => {
+      classifier.classify.mockRejectedValue(failure);
+    });
+
+    it('rejects without saving when nothing is cached', async () => {
+      repository.findByTicker.mockResolvedValue(null);
+
+      await expect(useCase.execute('AAPL')).rejects.toBe(failure);
+      expect(repository.save).not.toHaveBeenCalled();
+    });
+
+    it('rejects without re-stamping a null-group row older than the retry window', async () => {
+      repository.findByTicker.mockResolvedValue(
+        cachedRow({ ageMs: 25 * HOUR_MS }),
+      );
+
+      await expect(useCase.execute('AAPL')).rejects.toBe(failure);
+      expect(repository.save).not.toHaveBeenCalled();
+    });
+
+    it('retries the classifier on every call and never saves', async () => {
+      repository.findByTicker.mockResolvedValue(
+        cachedRow({ ageMs: 25 * HOUR_MS }),
+      );
+
+      await expect(useCase.execute('AAPL')).rejects.toBe(failure);
+      await expect(useCase.execute('AAPL')).rejects.toBe(failure);
+
+      expect(classifier.classify).toHaveBeenCalledTimes(2);
+      expect(repository.save).not.toHaveBeenCalled();
+    });
   });
 
   describe('executeMany', () => {

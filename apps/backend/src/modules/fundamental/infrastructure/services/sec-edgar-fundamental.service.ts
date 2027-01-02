@@ -106,12 +106,15 @@ const SPLIT_RATIO_TOLERANCE = 0.02;
 const SPLIT_MIN_PERIODS = 2;
 const MS_PER_DAY = 1000 * 60 * 60 * 24;
 const SEC_TIMEOUT_MS = 15_000;
+const CIK_MAP_TTL_MS = 24 * 60 * 60 * 1000;
 
 @Injectable()
 export class SecEdgarFundamentalService implements FundamentalService {
   private readonly logger = new Logger(SecEdgarFundamentalService.name);
   private readonly userAgent: string;
-  private cikByTicker: Promise<Map<string, string>> | null = null;
+  private cikByTicker: Map<string, string> | null = null;
+  private cikByTickerLoadedAt = 0;
+  private cikByTickerRequest: Promise<Map<string, string>> | null = null;
   private readonly inFlightConcepts = new Map<
     string,
     Promise<Record<string, SecConcept> | null>
@@ -161,7 +164,7 @@ export class SecEdgarFundamentalService implements FundamentalService {
     const concepts = await this.loadConcepts(ticker);
     if (!concepts) return [];
 
-    const eps = this.periodValues(concepts, EPS_CONCEPTS, 'USD/shares');
+    const eps = this.periodValues(concepts, EPS_CONCEPTS, 'USD/shares', true);
     const netIncome = this.periodValues(concepts, NET_INCOME_CONCEPTS, 'USD');
     const equity = this.instantValues(concepts, EQUITY_CONCEPTS, 'USD');
     const comparableEps = this.comparableAnnualEps(concepts);
@@ -305,13 +308,31 @@ export class SecEdgarFundamentalService implements FundamentalService {
   }
 
   private loadCikByTicker(): Promise<Map<string, string>> {
-    if (!this.cikByTicker) {
-      this.cikByTicker = this.fetchCikByTicker().catch((error: unknown) => {
-        this.cikByTicker = null;
-        throw error;
-      });
+    if (this.cikByTicker && !this.isCikMapExpired()) {
+      return Promise.resolve(this.cikByTicker);
     }
-    return this.cikByTicker;
+    this.cikByTickerRequest ??= this.refreshCikByTicker().finally(() => {
+      this.cikByTickerRequest = null;
+    });
+    return this.cikByTickerRequest;
+  }
+
+  private isCikMapExpired(): boolean {
+    return Date.now() - this.cikByTickerLoadedAt > CIK_MAP_TTL_MS;
+  }
+
+  private async refreshCikByTicker(): Promise<Map<string, string>> {
+    try {
+      this.cikByTicker = await this.fetchCikByTicker();
+      this.cikByTickerLoadedAt = Date.now();
+      return this.cikByTicker;
+    } catch (error) {
+      if (!this.cikByTicker) throw error;
+      this.logger.warn(
+        `SEC company_tickers refresh failed, serving the previous map: ${String(error)}`,
+      );
+      return this.cikByTicker;
+    }
   }
 
   private async fetchCikByTicker(): Promise<Map<string, string>> {
@@ -359,7 +380,49 @@ export class SecEdgarFundamentalService implements FundamentalService {
         if (!merged.has(key)) merged.set(key, value);
       }
     }
-    return merged;
+    return this.correctStaleFiscalYears(merged);
+  }
+
+  private correctStaleFiscalYears(
+    values: Map<string, PeriodValue>,
+  ): Map<string, PeriodValue> {
+    const chains = new Map<string, [string, PeriodValue][]>();
+    for (const [key, value] of values) {
+      if (!value.label) continue;
+      const chain = `${value.label.fiscalPeriod}|${this.durationClass(value)}`;
+      chains.set(chain, [...(chains.get(chain) ?? []), [key, value]]);
+    }
+
+    const corrected = new Map(values);
+    for (const chain of chains.values()) {
+      chain.sort(([, a], [, b]) => a.end.localeCompare(b.end));
+      const takenYears = new Set(
+        chain.map(([, value]) => value.label!.fiscalYear),
+      );
+      const earliestEndByYear = new Map<number, string>();
+      for (const [key, value] of chain) {
+        const label = value.label!;
+        const earliestEnd = earliestEndByYear.get(label.fiscalYear);
+        if (earliestEnd === undefined) {
+          earliestEndByYear.set(label.fiscalYear, value.end);
+          continue;
+        }
+        const fiscalYear =
+          label.fiscalYear +
+          Math.round(this.daysBetween(earliestEnd, value.end) / 365.25);
+        if (takenYears.has(fiscalYear)) continue;
+        takenYears.add(fiscalYear);
+        corrected.set(key, { ...value, label: { ...label, fiscalYear } });
+      }
+    }
+    return corrected;
+  }
+
+  private durationClass({ start, end }: PeriodValue): string {
+    const days = this.daysBetween(start, end);
+    if (days >= QUARTER_MIN_DAYS && days <= QUARTER_MAX_DAYS) return 'quarter';
+    if (days >= YEAR_MIN_DAYS && days <= YEAR_MAX_DAYS) return 'year';
+    return 'other';
   }
 
   private detectSplits(factsByConcept: SecFact[][]): StockSplit[] {
@@ -506,7 +569,12 @@ export class SecEdgarFundamentalService implements FundamentalService {
     eps: Map<string, PeriodValue>,
   ): Quarter[] {
     const quarters = new Map<string, Quarter>();
-    const fiscalYears: { fiscalYear: number; key: string; end: string }[] = [];
+    const fiscalYears: {
+      fiscalYear: number;
+      key: string;
+      start: string;
+      end: string;
+    }[] = [];
 
     for (const [key, epsValue] of eps) {
       const revenueValue = revenue.get(key);
@@ -536,17 +604,23 @@ export class SecEdgarFundamentalService implements FundamentalService {
         fiscalYears.push({
           fiscalYear: label.fiscalYear,
           key,
+          start: epsValue.start,
           end: epsValue.end,
         });
       }
     }
 
-    for (const { fiscalYear, key, end } of fiscalYears) {
+    for (const { fiscalYear, key, start, end } of fiscalYears) {
       if (quarters.has(`${fiscalYear}-Q4`)) continue;
       const firstThree = [1, 2, 3].map((quarter) =>
         quarters.get(`${fiscalYear}-Q${quarter}`),
       );
-      if (firstThree.some((quarter) => !quarter)) continue;
+      if (
+        firstThree.some(
+          (quarter) => !quarter || quarter.end <= start || quarter.end >= end,
+        )
+      )
+        continue;
 
       const quarterRevenues = firstThree
         .map((quarter) => quarter!.revenue)

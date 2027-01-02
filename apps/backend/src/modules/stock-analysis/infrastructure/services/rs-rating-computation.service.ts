@@ -21,6 +21,9 @@ export class RsRatingComputationServiceImpl
 
   async computeRsRatings(): Promise<void> {
     const results = await this.screenerService.fetchRsRatings();
+    if (results.length === 0) {
+      throw new Error('RS rating scan returned no ratings');
+    }
     const today = new Date();
 
     const ratings = results.map((result) =>

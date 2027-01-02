@@ -6,6 +6,7 @@ export class SectorRotationResult {
     public readonly endDate: Date,
     public readonly dataPoints: SectorRotationDataPoint[],
     public readonly sectorSymbols: string[],
+    public readonly skippedMembers: string[],
   ) {}
 
   static of(
@@ -13,6 +14,7 @@ export class SectorRotationResult {
     endDate: Date,
     dataPoints: SectorRotationDataPoint[],
     sectorSymbols: string[],
+    skippedMembers: string[] = [],
   ): SectorRotationResult {
     if (!startDate || !(startDate instanceof Date)) {
       throw new Error('Start date must be a valid Date object');
@@ -35,6 +37,7 @@ export class SectorRotationResult {
       endDate,
       dataPoints,
       sectorSymbols,
+      skippedMembers,
     );
   }
 

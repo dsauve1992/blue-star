@@ -15,7 +15,7 @@ In: coupling between modules (`apps/backend/src/*`, feature areas in `apps/front
 
 Out: anything fixable inside one module (that is `fix-one-thing`), naming, formatting, tests of a single module, new features, dependency upgrades.
 
-Respect existing decisions: a value object stays in its owning module until a second module imports it (then promote to `shared/`); follow `apps/backend/CLAUDE.md` and the `backend-patterns` skill for the intended layering.
+Respect existing decisions (`docs/decisions.md`, `docs/architecture.md`; check both before proposing any move): a value object belongs to the module whose concept it is, and a consumer importing it through the owner's `<module>.module.ts` is an accepted one-way dependency, not a leak; promote to `shared/` only when no single module owns the concept, never because of a second importer; follow `apps/backend/CLAUDE.md` and the `backend-patterns` skill for the intended layering.
 
 Each proposal must be a **small, incremental step** toward a better structure (e.g. "stop module A importing B's repository; expose a query instead"), never a rewrite. If the right fix is large, propose its first step only and describe the destination in the ticket.
 

@@ -4,7 +4,6 @@ import { ConsolidationResultRepository } from '../../domain/repositories/consoli
 import { ConsolidationResultEntity } from '../../domain/entities/consolidation-result';
 import { ConsolidationRun } from '../../domain/entities/consolidation-run';
 import { AnalysisDate } from '../../domain/value-objects/analysis-date';
-import { ConsolidationRunStatus } from '../../domain/value-objects/consolidation-run-status';
 
 interface ConsolidationResultRow {
   id: string;
@@ -13,19 +12,7 @@ interface ConsolidationResultRow {
   symbol: string;
   is_new: boolean;
   ticker_full_name: string;
-  sector: string | null;
-  industry: string | null;
   created_at: string;
-}
-
-interface ConsolidationRunRow {
-  id: string;
-  timeframe: string;
-  analysis_date: string;
-  status: string;
-  error_message: string | null;
-  created_at: string;
-  completed_at: string | null;
 }
 
 @Injectable()
@@ -51,13 +38,11 @@ export class ConsolidationResultRepositoryImpl
       for (const result of results) {
         await client.query(
           `INSERT INTO consolidation_results 
-           (id, timeframe, analysis_date, symbol, is_new, ticker_full_name, sector, industry, created_at)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())
+           (id, timeframe, analysis_date, symbol, is_new, ticker_full_name, created_at)
+           VALUES ($1, $2, $3, $4, $5, $6, NOW())
            ON CONFLICT (timeframe, analysis_date, symbol) DO UPDATE SET
            is_new = EXCLUDED.is_new,
-           ticker_full_name = EXCLUDED.ticker_full_name,
-           sector = EXCLUDED.sector,
-           industry = EXCLUDED.industry`,
+           ticker_full_name = EXCLUDED.ticker_full_name`,
           [
             result.id,
             result.timeframe,
@@ -65,8 +50,6 @@ export class ConsolidationResultRepositoryImpl
             result.symbol,
             result.isNew,
             result.tickerFullName,
-            result.sector,
-            result.industry,
           ],
         );
       }
@@ -77,7 +60,7 @@ export class ConsolidationResultRepositoryImpl
     timeframe: 'daily' | 'weekly',
   ): Promise<ConsolidationResultEntity[]> {
     const result = (await this.databaseService.query(
-      `SELECT id, timeframe, analysis_date, symbol, is_new, ticker_full_name, sector, industry, created_at
+      `SELECT id, timeframe, analysis_date, symbol, is_new, ticker_full_name, created_at
        FROM consolidation_results
        WHERE timeframe = $1
          AND analysis_date = (
@@ -95,39 +78,9 @@ export class ConsolidationResultRepositoryImpl
         symbol: row.symbol,
         isNew: row.is_new,
         tickerFullName: row.ticker_full_name,
-        sector: row.sector,
-        industry: row.industry,
         createdAt: new Date(row.created_at),
       }),
     );
-  }
-
-  async getLatestRun(
-    timeframe: 'daily' | 'weekly',
-  ): Promise<ConsolidationRun | null> {
-    const result = (await this.databaseService.query(
-      `SELECT id, timeframe, analysis_date, status, error_message, created_at, completed_at
-       FROM consolidation_runs
-       WHERE timeframe = $1
-       ORDER BY analysis_date DESC, created_at DESC
-       LIMIT 1`,
-      [timeframe],
-    )) as { rows: ConsolidationRunRow[] };
-
-    if (result.rows.length === 0) {
-      return null;
-    }
-
-    const row = result.rows[0];
-    return ConsolidationRun.fromData({
-      id: row.id,
-      timeframe: row.timeframe as 'daily' | 'weekly',
-      analysisDate: AnalysisDate.of(new Date(row.analysis_date)),
-      status: row.status as ConsolidationRunStatus,
-      errorMessage: row.error_message || undefined,
-      createdAt: new Date(row.created_at),
-      completedAt: row.completed_at ? new Date(row.completed_at) : undefined,
-    });
   }
 
   async saveRun(run: ConsolidationRun): Promise<void> {

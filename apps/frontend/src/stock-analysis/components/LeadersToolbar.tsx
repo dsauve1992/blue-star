@@ -8,8 +8,9 @@ import {
   LEADER_GROUP_BY_OPTIONS,
   type LeaderGroupBy,
 } from "../hooks/use-leader-groups";
+import { Badge } from "src/global/design-system";
 import { SELECT_CHEVRON_STYLE } from "./select-chevron-style";
-import { formatScanDate } from "../utils/format-scan-date";
+import { formatMarketDate } from "src/global/utils/market-clock";
 
 const SELECT_CLASS =
   "appearance-none rounded-lg border border-slate-700/50 bg-slate-900/50 px-3 py-1 pr-8 text-xs text-slate-200 focus:border-blue-500/50 focus:outline-none focus:ring-1 focus:ring-blue-500/50 cursor-pointer";
@@ -23,6 +24,7 @@ interface LeadersToolbarProps {
   sortKey: LeaderSortKey;
   onSortChange: (sortKey: LeaderSortKey) => void;
   isRefreshing: boolean;
+  isScanStale: boolean;
   onRefresh: () => void;
 }
 
@@ -33,6 +35,7 @@ export function LeadersToolbar({
   sortKey,
   onSortChange,
   isRefreshing,
+  isScanStale,
   onRefresh,
 }: LeadersToolbarProps) {
   return (
@@ -61,10 +64,19 @@ export function LeadersToolbar({
             <dd className="text-purple-300">{data.consolidatingCount}</dd>
           </div>
           {data.scanDate && (
-            <div className="flex gap-1">
+            <div className="flex items-baseline gap-1">
               <dt className="text-slate-400">Scan</dt>
               <dd className="whitespace-nowrap text-slate-300">
-                {formatScanDate(data.scanDate)}
+                {formatMarketDate(data.scanDate)}
+                {isScanStale && (
+                  <Badge
+                    variant="default"
+                    className="ml-1.5 bg-amber-500/20 text-amber-300 border-amber-500/30 dark:bg-amber-500/20 dark:text-amber-300"
+                    title={`No leader scan since ${formatMarketDate(data.scanDate)}; the nightly run may have failed. These leaders are not current.`}
+                  >
+                    Stale
+                  </Badge>
+                )}
               </dd>
             </div>
           )}

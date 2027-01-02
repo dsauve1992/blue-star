@@ -12,6 +12,10 @@ export class BreadthDate {
     return new BreadthDate(new Date(year, month - 1, day));
   }
 
+  static ofBarDate(date: Date): BreadthDate {
+    return BreadthDate.fromISOString(date.toISOString().slice(0, 10));
+  }
+
   static today(): BreadthDate {
     return BreadthDate.of(new Date());
   }

@@ -8,7 +8,6 @@ import type {
   SectorStatus,
 } from "src/sector-rotation/api/sector-rotation.client";
 import { getIndustryGroupQuadrant } from "src/sector-rotation/utils/industry-group-utils";
-import type { LeaderRsRatings } from "./use-sorted-leaders";
 
 export type LeaderGroupBy = "none" | "industryGroup" | "theme";
 
@@ -27,7 +26,6 @@ const UNGROUPED_THEME = "No theme";
 export interface LeaderGroup {
   key: string;
   label: string | null;
-  industryGroupRsRating: number | null;
   quadrant: QuadrantType | null;
   leaders: MomentumLeader[];
 }
@@ -43,20 +41,31 @@ function groupKeysOf(leader: MomentumLeader, groupBy: LeaderGroupBy): string[] {
   }
 }
 
+const QUADRANT_RANK: Record<QuadrantType, number> = {
+  Leading: 3,
+  Improving: 2,
+  Weakening: 1,
+  Lagging: 0,
+};
+
+function quadrantRank(group: LeaderGroup): number {
+  return group.quadrant ? QUADRANT_RANK[group.quadrant] : -1;
+}
+
 function compareGroups(a: LeaderGroup, b: LeaderGroup): number {
   const aUngrouped = a.key === UNGROUPED_INDUSTRY || a.key === UNGROUPED_THEME;
   const bUngrouped = b.key === UNGROUPED_INDUSTRY || b.key === UNGROUPED_THEME;
   if (aUngrouped !== bUngrouped) return aUngrouped ? 1 : -1;
   return (
-    (b.industryGroupRsRating ?? -1) - (a.industryGroupRsRating ?? -1) ||
-    b.leaders.length - a.leaders.length
+    quadrantRank(b) - quadrantRank(a) ||
+    b.leaders.length - a.leaders.length ||
+    (a.label ?? "").localeCompare(b.label ?? "")
   );
 }
 
 export function useLeaderGroups(
   sortedLeaders: MomentumLeader[],
   groupBy: LeaderGroupBy,
-  rsBySymbol: Map<string, LeaderRsRatings>,
   industryGroupStatuses: SectorStatus[],
 ) {
   const groups = useMemo(() => {
@@ -69,10 +78,6 @@ export function useLeaderGroups(
     const result: LeaderGroup[] = [...byKey].map(([key, leaders]) => ({
       key,
       label: groupBy === "none" ? null : key,
-      industryGroupRsRating:
-        groupBy === "industryGroup"
-          ? (rsBySymbol.get(leaders[0].symbol)?.industryGroupRsRating ?? null)
-          : null,
       quadrant:
         groupBy === "industryGroup"
           ? getIndustryGroupQuadrant(
@@ -83,7 +88,7 @@ export function useLeaderGroups(
       leaders,
     }));
     return result.sort(compareGroups);
-  }, [sortedLeaders, groupBy, rsBySymbol, industryGroupStatuses]);
+  }, [sortedLeaders, groupBy, industryGroupStatuses]);
 
   const orderedLeaders = useMemo(() => {
     const seen = new Set<string>();

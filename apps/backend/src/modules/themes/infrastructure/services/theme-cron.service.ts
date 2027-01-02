@@ -29,7 +29,7 @@ export class ThemeCronService {
     });
 
     try {
-      const { refreshed, skipped } =
+      const { refreshed, skipped, pruned } =
         await this.themeService.extractAndSaveThemes();
       this.logger.log('Weekly theme extraction completed successfully');
 
@@ -39,7 +39,10 @@ export class ThemeCronService {
         frequency: 'weekly',
         additionalData:
           `${refreshed} themes refreshed, ${skipped.length} skipped` +
-          (skipped.length > 0 ? `: ${skipped.join(', ')}` : ''),
+          (skipped.length > 0 ? `: ${skipped.join(', ')}` : '') +
+          (pruned.length > 0
+            ? `, ${pruned.length} pruned: ${pruned.join(', ')}`
+            : ''),
       });
     } catch (error) {
       const errorMessage =

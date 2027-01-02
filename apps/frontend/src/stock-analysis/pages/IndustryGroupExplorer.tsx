@@ -9,7 +9,7 @@ import {
 } from "src/global/design-system";
 import { useIndustryGroups } from "../hooks/use-industry-groups";
 import { useIndustryGroupRatings } from "../hooks/use-industry-group-ratings";
-import { useConsolidationKeyboardNavigation } from "../hooks/use-consolidation-keyboard-navigation";
+import { useChartGridKeyboardNavigation } from "src/global/hooks/use-chart-grid-keyboard-navigation";
 import { useLatestSectorStatus } from "src/sector-rotation/hooks/use-latest-sector-status";
 import { useIndustryGroupQuadrantHistory } from "src/sector-rotation/hooks/use-industry-group-quadrant-history";
 import {
@@ -20,11 +20,12 @@ import { getQuadrantColor } from "src/sector-rotation/utils/sector-utils";
 import { IndustryGroupSelector } from "../components/IndustryGroupSelector";
 import { ChartGridCard } from "../components/ChartGridCard";
 import { IndustryGroupMemberDetail } from "../components/IndustryGroupMemberDetail";
-import { formatScanDate } from "../utils/format-scan-date";
+import { formatMarketDate } from "src/global/utils/market-clock";
 
 // Industry-group RS ratings are keyed only by symbol; we don't track the
-// listing exchange. Yahoo (the wired chart-data service) ignores it for
-// candle fetches; it only affects the TradingView deep-link target.
+// listing exchange. Yahoo (the wired chart-data service) only reads it to
+// suffix TSX/TSXV symbols, so NASDAQ is harmless for candle fetches; it
+// otherwise affects the TradingView deep-link target.
 const DEFAULT_EXCHANGE = "NASDAQ";
 
 const GRID_QUADRANT_LOOKBACK_DAYS = 300;
@@ -90,7 +91,7 @@ export default function IndustryGroupExplorer() {
   );
   const selectedTicker = selectedSymbol ? memberTickerId(selectedSymbol) : null;
 
-  useConsolidationKeyboardNavigation({
+  useChartGridKeyboardNavigation({
     tickerGroups,
     selectedTicker,
     onTickerChange: handleSelectTicker,
@@ -145,7 +146,7 @@ export default function IndustryGroupExplorer() {
           {selectedGroup && ratingsData && (
             <span className="text-xs text-slate-500">
               {ratingsData.ratings.length} members · ranked as of{" "}
-              {formatScanDate(ratingsData.computedAt)}
+              {formatMarketDate(ratingsData.computedAt)}
             </span>
           )}
           {groupsError && (

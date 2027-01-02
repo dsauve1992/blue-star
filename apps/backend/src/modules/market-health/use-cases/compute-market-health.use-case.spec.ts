@@ -3,6 +3,7 @@ import {
   PricePoint,
   type GetHistoricalDataUseCase,
 } from '../../market-data/market-data.module';
+import { lastClosedSessionDate } from '../../../shared/utils/market-clock';
 import { Symbol } from '../../../shared/value-objects/symbol';
 import type { MarketHealthRepository } from '../domain/repositories/market-health.repository.interface';
 import type { MarketHealth } from '../domain/entities/market-health.entity';
@@ -68,6 +69,64 @@ describe('ComputeMarketHealthUseCase', () => {
 
     expect(getHistoricalData.execute).toHaveBeenCalledWith(
       expect.objectContaining({ symbol: Symbol.of('SPY'), interval: '1d' }),
+    );
+  });
+
+  describe('SPY window end', () => {
+    afterEach(() => jest.useRealTimers());
+
+    it.each([
+      [
+        'Fri 17:30 ET',
+        '2026-12-04T22:30:00Z',
+        '2026-12-04',
+        '2026-12-04T22:30:00.000Z',
+      ],
+      [
+        'Fri 20:30 ET',
+        '2026-12-05T01:30:00Z',
+        '2026-12-04',
+        '2026-12-04T23:59:59.999Z',
+      ],
+      [
+        'Mon 08:00 ET cron (EST)',
+        '2026-12-07T13:00:00Z',
+        '2026-12-04',
+        '2026-12-04T23:59:59.999Z',
+      ],
+      [
+        'Wed 08:00 ET cron (EDT)',
+        '2026-07-08T12:00:00Z',
+        '2026-07-07',
+        '2026-07-07T23:59:59.999Z',
+      ],
+      [
+        'Saturday',
+        '2026-12-05T17:00:00Z',
+        '2026-12-04',
+        '2026-12-04T23:59:59.999Z',
+      ],
+      [
+        'Fri 10:00 ET intraday',
+        '2026-12-04T15:00:00Z',
+        '2026-12-03',
+        '2026-12-03T23:59:59.999Z',
+      ],
+    ])(
+      'ends the window at the last closed session on %s',
+      async (_, now, session, expectedEnd) => {
+        jest.useFakeTimers({
+          now: new Date(now),
+          doNotFake: ['nextTick', 'setImmediate'],
+        });
+        givenCloses(rising);
+
+        await useCase.execute();
+
+        const { dateRange } = getHistoricalData.execute.mock.calls[0][0];
+        expect(dateRange.endDate.toISOString()).toBe(expectedEnd);
+        expect(lastClosedSessionDate(dateRange.endDate)).toBe(session);
+      },
     );
   });
 

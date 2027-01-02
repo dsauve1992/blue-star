@@ -34,3 +34,5 @@ export class StockClassificationModule {}
 
 export { GetOrFetchStockClassificationUseCase } from './use-cases/get-or-fetch-stock-classification.use-case';
 export { GetIndustryGroupsForTickersUseCase } from './use-cases/get-industry-groups-for-tickers.use-case';
+export { GICS_INDUSTRY_GROUPS } from './domain/value-objects/gics-industry-group';
+export type { GicsIndustryGroup } from './domain/value-objects/gics-industry-group';
